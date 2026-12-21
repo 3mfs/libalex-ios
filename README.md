@@ -1,15 +1,15 @@
-# AudioBooth
+# libalex
 
 ![Xcode](https://img.shields.io/badge/Xcode-26.0-blue?logo=Xcode&logoColor=white)
 ![Swift 6.2](https://img.shields.io/badge/Swift-6.2-red?logo=Swift&logoColor=white)
 ![iOS](https://img.shields.io/badge/iOS-17.0+-green?logo=apple&logoColor=white)
 ![watchOS](https://img.shields.io/badge/watchOS-10+-green?style=flat&logo=apple&logoColor=white)
 
-[![AudioBooth App](https://raw.githubusercontent.com/AudioBooth/AudioBooth/refs/heads/main/images/AudioBooth.png)](https://apps.apple.com/us/app/id6753017503?platform=iphone)
+![libalex](images/AudioBooth.png)
 
 Your personal audiobook companion for Audiobookshelf.
 
-AudioBooth is a streamlined iOS client designed exclusively for Audiobookshelf users who value simplicity and performance. Built with a focus on essential audiobook listening features, AudioBooth delivers a clean, distraction-free experience for your self-hosted audiobook library.
+libalex is a streamlined iOS client designed exclusively for Audiobookshelf users who value simplicity and performance. Built with a focus on essential audiobook listening features, libalex delivers a clean, distraction-free experience for your self-hosted audiobook library.
 
 ## Features
 
@@ -24,7 +24,7 @@ AudioBooth is a streamlined iOS client designed exclusively for Audiobookshelf u
 - **Apple Watch Support** - Control playback and browse your library from your wrist
 - **Clean, Native Design** - Intuitive interface that feels at home on iOS
 
-AudioBooth focuses on what matters most: enjoying your audiobooks. No unnecessary features, no bloat - just a reliable, efficient way to access your Audiobookshelf library on your iPhone, iPad, and Apple Watch.
+libalex focuses on what matters most: enjoying your audiobooks. No unnecessary features, no bloat - just a reliable, efficient way to access your Audiobookshelf library on your iPhone, iPad, and Apple Watch.
 
 ## Requirements
 
@@ -32,20 +32,16 @@ AudioBooth focuses on what matters most: enjoying your audiobooks. No unnecessar
 - watchOS 10.0 or later
 - An existing [Audiobookshelf](https://audiobookshelf.org) server
 
-**Note:** AudioBooth requires an existing Audiobookshelf server to function. The app does not include any media content.
+**Note:** libalex requires an existing Audiobookshelf server to function. The app does not include any media content.
 
 ## Installation
-
-### App Store
-
-Download AudioBooth from the App Store: [https://apps.apple.com/us/app/id6753017503](https://apps.apple.com/us/app/id6753017503?platform=iphone)
 
 ### Building from Source
 
 1. Clone the repository:
 ```
-git clone https://github.com/AudioBooth/AudioBooth.git
-cd AudioBooth
+git clone https://github.com/3mfs/libalex-ios.git
+cd libalex-ios
 ```
 2. Open the project in Xcode 26
 3. Build and run the project on your device or simulator
@@ -62,8 +58,8 @@ Contributions are welcome! Please feel free to submit a Pull Request.
 1. Fork the repository
 2. Clone your fork and install pre-commit hooks:
 ```
-git clone https://github.com/AudioBooth/AudioBooth.git
-cd AudioBooth
+git clone https://github.com/3mfs/libalex-ios.git
+cd libalex-ios
 pre-commit install
 ```
 3. Create your feature branch (`git checkout -b feature/amazing-feature`)
@@ -81,7 +77,7 @@ pre-commit install
 
 ## Privacy
 
-AudioBooth takes your privacy seriously. See [PRIVACY.md](PRIVACY.md) for details on data handling and privacy practices.
+libalex takes your privacy seriously. See [PRIVACY.md](PRIVACY.md) for details on data handling and privacy practices.
 
 ## License
 
@@ -89,13 +85,13 @@ This project is licensed under the Mozilla Public License Version 2.0 - see the 
 
 ## Disclaimer
 
-AudioBooth is an independent client application and is not affiliated with the Audiobookshelf project.
+libalex is an independent client application and is not affiliated with the Audiobookshelf project.
 
 ## Support
 
 If you encounter any issues or have questions:
 
-- Open an issue on [GitHub](https://github.com/AudioBooth/AudioBooth/issues)
+- Open an issue on [GitHub](https://github.com/3mfs/libalex-ios/issues)
 - Visit the [Audiobookshelf documentation](https://www.audiobookshelf.org/docs) for server-related questions
 
 ## Dependencies
