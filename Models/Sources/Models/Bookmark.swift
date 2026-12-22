@@ -100,9 +100,13 @@ extension Bookmark {
   }
 
   public static func syncFromAPI(userData: User) throws {
+    try syncFromAPI(bookmarks: userData.bookmarks)
+  }
+
+  public static func syncFromAPI(bookmarks: [User.Bookmark]) throws {
     let context = ModelContextProvider.shared.context
 
-    for apiBookmark in userData.bookmarks {
+    for apiBookmark in bookmarks {
       let remote = Bookmark(from: apiBookmark)
 
       if let local = try Bookmark.fetch(bookID: apiBookmark.bookID, time: Int(apiBookmark.time)) {

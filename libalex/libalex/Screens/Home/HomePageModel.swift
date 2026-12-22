@@ -477,6 +477,10 @@ extension HomePageModel {
 
     do {
       if Audiobookshelf.shared.authentication.server?.kind == .audioSilo {
+        if let remoteBookmarks = try? await Audiobookshelf.shared.bookmarks.fetchAudioSiloBookmarks() {
+          try? Bookmark.syncFromAPI(bookmarks: remoteBookmarks)
+        }
+        BookmarkSyncQueue.shared.syncPending()
         let personalized = try await Audiobookshelf.shared.libraries.fetchPersonalized()
         guard personalized.libraryID == Audiobookshelf.shared.libraries.current?.id else { return }
         processSections(personalized.sections)
