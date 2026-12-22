@@ -30,9 +30,13 @@ libalex focuses on what matters most: enjoying your audiobooks. No unnecessary f
 
 - iOS 17.0 or later
 - watchOS 10.0 or later
-- An existing [Audiobookshelf](https://audiobookshelf.org) server
+- An existing [Audiobookshelf](https://audiobookshelf.org) or AudioSilo server
 
-**Note:** libalex requires an existing Audiobookshelf server to function. The app does not include any media content.
+**Note:** libalex requires an existing Audiobookshelf or AudioSilo server to function. The app does not include any media content.
+
+### AudioSilo Bookmark Sync (Optional)
+
+AudioSilo does not include built-in bookmark endpoints. To enable cross-device bookmark sync on your NAS without modifying the AudioSilo image, see the [AudioSilo Bookmark Sidecar guide](bookmark-sidecar/README.md).
 
 ## Installation
 
