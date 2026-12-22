@@ -481,11 +481,11 @@ final class BookDetailsViewModel: BookDetailsView.Model {
   private func updateActions() {
     var updatedActions: BookDetailsView.Model.Actions = []
 
-    if authenticationService.server?.permissions?.update == true {
+    if authenticationService.server?.kind == .audioSilo {
+      updatedActions.insert(.editMetadata)
+    } else if authenticationService.server?.permissions?.update == true {
       updatedActions.insert(.addToCollection)
-      if authenticationService.server?.kind == .audiobookshelf {
-        updatedActions.insert(.editMetadata)
-      }
+      updatedActions.insert(.editMetadata)
     }
 
     if let bookmarks, !bookmarks.bookmarks.isEmpty {

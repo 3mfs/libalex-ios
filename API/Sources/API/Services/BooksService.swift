@@ -322,16 +322,45 @@ public final class BooksService: @unchecked Sendable {
   }
 
   public func updateMetadata(bookID: String, update: BookMetadataUpdate) async throws {
-    if AudioSiloID.isAudioSilo(bookID) {
-      throw Audiobookshelf.AudiobookshelfError.networkError(
-        "AudioSilo servers do not support server-side metadata editing yet."
-      )
-    }
-
     guard let networkService = audiobookshelf.networkService else {
       throw Audiobookshelf.AudiobookshelfError.networkError(
         "Network service not configured. Please login first."
       )
+    }
+
+    if let silo = AudioSiloID.decode(bookID) {
+      var setFields: [String: String] = [:]
+      if let v = update.title { setFields["title"] = v }
+      if let v = update.subtitle { setFields["subtitle"] = v }
+      if let authors = update.authors { setFields["author"] = authors.map(\.name).joined(separator: ", ") }
+      if let narrators = update.narrators { setFields["narrator"] = narrators.joined(separator: ", ") }
+      if let firstSeries = update.series?.first {
+        setFields["series"] = firstSeries.name
+        if let seq = firstSeries.sequence { setFields["series_index"] = seq }
+      }
+      if let genres = update.genres { setFields["genres"] = genres.joined(separator: ", ") }
+      if let v = update.publisher { setFields["publisher"] = v }
+      if let v = update.publishedYear { setFields["published"] = v }
+      if let v = update.language { setFields["language"] = v }
+      if let v = update.isbn { setFields["isbn"] = v }
+      if let v = update.asin { setFields["asin"] = v }
+      if let v = update.description { setFields["description"] = v }
+
+      struct AudioSiloEditBody: Encodable {
+        let set: [String: String]
+        let source = "edited"
+      }
+
+      let request = NetworkRequest<Data>(
+        path: "/api/v1/admin/libraries/\(silo.libraryID)/book",
+        method: .patch,
+        body: AudioSiloEditBody(set: setFields),
+        query: ["path": silo.relPath],
+        timeout: 30
+      )
+      _ = try await networkService.send(request)
+      _ = cacheLock.withLock { audioSiloBooks.removeValue(forKey: bookID) }
+      return
     }
 
     struct MediaUpdateBody: Encodable {

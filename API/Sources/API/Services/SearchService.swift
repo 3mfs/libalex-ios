@@ -21,9 +21,14 @@ public final class SearchService {
     }
 
     if await audiobookshelf.authentication.server?.kind == .audioSilo {
-      let page = try await audiobookshelf.books.fetch(limit: 200, page: 0, libraryID: library.id)
+      var allBooks: [Book] = []
+      for pageIndex in 0..<20 {
+        let page = try await audiobookshelf.books.fetch(limit: 200, page: pageIndex, libraryID: library.id)
+        allBooks.append(contentsOf: page.results)
+        if page.results.count < 200 { break }
+      }
       let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
-      let matches = page.results.filter { book in
+      let matches = allBooks.filter { book in
         guard !needle.isEmpty else { return true }
         return book.title.localizedCaseInsensitiveContains(needle)
           || (book.authorName?.localizedCaseInsensitiveContains(needle) == true)

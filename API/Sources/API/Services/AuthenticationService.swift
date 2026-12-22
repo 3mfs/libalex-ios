@@ -633,8 +633,46 @@ public final class AuthenticationService: ObservableObject {
   }
 
   public func fetchListeningStats() async throws -> ListeningStats {
-    if server?.kind == .audioSilo {
-      return ListeningStats()
+    if let server, server.kind == .audioSilo {
+      struct AudioSiloStatsEnvelope: Decodable {
+        struct Stats: Decodable {
+          struct Totals: Decodable { let listened: Double }
+          struct Day: Decodable { let date: String; let listened: Double }
+          let totals: Totals
+          let days: [Day]
+        }
+        let stats: Stats
+      }
+
+      let activeURL = server.activeURL
+      let statsService = NetworkService(baseURL: activeURL) {
+        let credentials = try? await server.freshToken
+        var headers = await server.customHeaders
+        if let credentials {
+          headers["Authorization"] = credentials.bearer
+        }
+        return headers
+      }
+      let request = NetworkRequest<AudioSiloStatsEnvelope>(
+        path: "/api/v1/me/stats",
+        method: .get,
+        query: ["range": "all"]
+      )
+      guard let response = try? await statsService.send(request).value else {
+        return ListeningStats()
+      }
+      var daysDict: [String: Double] = [:]
+      for day in response.stats.days {
+        daysDict[day.date] = day.listened
+      }
+      let formatter = DateFormatter()
+      formatter.dateFormat = "yyyy-MM-dd"
+      let todayKey = formatter.string(from: Date())
+      return ListeningStats(
+        totalTime: response.stats.totals.listened,
+        days: daysDict,
+        today: daysDict[todayKey] ?? 0
+      )
     }
 
     guard let networkService = audiobookshelf.networkService else {
