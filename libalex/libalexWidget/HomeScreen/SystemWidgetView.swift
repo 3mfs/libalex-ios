@@ -12,14 +12,14 @@ struct SystemWidgetView: View {
       case .systemSmall:
         if let playbackState = entry.playbackState {
           SmallWidgetView(entry: entry, playbackState: playbackState)
-            .widgetURL(URL(string: "audiobooth://open/\(playbackState.bookID)"))
+            .widgetURL(URL(string: "libalex://open/\(playbackState.bookID)"))
         } else {
           emptyStateView
         }
       case .systemMedium:
         if let playbackState = entry.playbackState {
           MediumWidgetView(entry: entry, playbackState: playbackState)
-            .widgetURL(URL(string: "audiobooth://open/\(playbackState.bookID)"))
+            .widgetURL(URL(string: "libalex://open/\(playbackState.bookID)"))
         } else {
           emptyStateView
         }
@@ -32,18 +32,33 @@ struct SystemWidgetView: View {
       default:
         if let playbackState = entry.playbackState {
           SmallWidgetView(entry: entry, playbackState: playbackState)
-            .widgetURL(URL(string: "audiobooth://open/\(playbackState.bookID)"))
+            .widgetURL(URL(string: "libalex://open/\(playbackState.bookID)"))
         } else {
           emptyStateView
         }
       }
     }
     .containerBackground(for: .widget) {
-      LinearGradient(
-        colors: [Color.black.opacity(0.8), Color.black.opacity(0.95)],
-        startPoint: .top,
-        endPoint: .bottom
-      )
+      if let coverImage = entry.coverImage, widgetFamily != .systemLarge {
+        ZStack {
+          Image(uiImage: coverImage)
+            .resizable()
+            .aspectRatio(contentMode: .fill)
+            .blur(radius: 24)
+            .scaleEffect(1.2)
+          LinearGradient(
+            colors: [Color.black.opacity(0.45), Color.black.opacity(0.75)],
+            startPoint: .top,
+            endPoint: .bottom
+          )
+        }
+      } else {
+        LinearGradient(
+          colors: [Color.black.opacity(0.8), Color.black.opacity(0.95)],
+          startPoint: .top,
+          endPoint: .bottom
+        )
+      }
     }
   }
 

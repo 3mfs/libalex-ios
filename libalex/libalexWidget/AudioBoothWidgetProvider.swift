@@ -1,3 +1,4 @@
+import API
 import Foundation
 import Models
 import Nuke
@@ -95,12 +96,23 @@ struct AudioBoothWidgetProvider: TimelineProvider {
 
   @MainActor
   private func loadCover(from url: URL, pixelSize: Int) async -> UIImage? {
+    let server = Audiobookshelf.shared.authentication.server
     var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
     let queryItems = (components?.queryItems ?? []).filter { $0.name != "raw" && $0.name != "width" }
     components?.queryItems = queryItems + [URLQueryItem(name: "width", value: String(pixelSize))]
     let thumbnailURL = components?.url ?? url
 
-    var request = ImageRequest(url: thumbnailURL)
+    var urlRequest = URLRequest(url: thumbnailURL)
+    if let server {
+      for (key, value) in server.customHeaders {
+        urlRequest.setValue(value, forHTTPHeaderField: key)
+      }
+      if server.kind == .audioSilo {
+        urlRequest.setValue(server.token.bearer, forHTTPHeaderField: "Authorization")
+      }
+    }
+
+    var request = ImageRequest(urlRequest: urlRequest)
     request.thumbnail = ImageRequest.ThumbnailOptions(
       size: CGSize(width: pixelSize, height: pixelSize),
       unit: .pixels,
