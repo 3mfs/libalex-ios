@@ -5,6 +5,7 @@ import Pulse
 enum HTTPMethod: String {
   case get = "GET"
   case post = "POST"
+  case put = "PUT"
   case patch = "PATCH"
   case delete = "DELETE"
 }
@@ -144,7 +145,7 @@ final class NetworkService: @unchecked Sendable {
 
     let appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0"
 
-    return "AudioBooth/\(appVersion) (\(platform))"
+    return "libalex/\(appVersion) (\(platform))"
   }()
 
   private let decoder: JSONDecoder = {
@@ -237,8 +238,12 @@ final class NetworkService: @unchecked Sendable {
 
       guard 200...299 ~= httpResponse.statusCode else {
         let responseBody = String(data: data, encoding: .utf8) ?? "Unable to decode response body"
+        let requestURL = urlRequest.url?.absoluteString ?? "unknown"
+        let finalURL = httpResponse.url?.absoluteString ?? "unknown"
+        let serverHeader = httpResponse.value(forHTTPHeaderField: "Server") ?? "unknown"
+        let allowHeader = httpResponse.value(forHTTPHeaderField: "Allow") ?? "none"
         AppLogger.network.error(
-          "HTTP \(httpResponse.statusCode) error for \(urlRequest.httpMethod ?? "GET") \(urlRequest.url?.absoluteString ?? "unknown"). Response body: \(responseBody)"
+          "HTTP \(httpResponse.statusCode) error for \(urlRequest.httpMethod ?? "GET") \(requestURL) (final URL: \(finalURL), Server: \(serverHeader), Allow: \(allowHeader)). Response body: \(responseBody)"
         )
 
         if httpResponse.statusCode == 401, let server, await server.canAttemptRefresh {

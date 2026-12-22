@@ -19,9 +19,38 @@ public struct Book: Codable, Sendable {
     case collapsedSeries
   }
 
+  public init(
+    id: String,
+    libraryID: String,
+    media: Media,
+    addedAt: Date,
+    updatedAt: Date,
+    libraryFiles: [LibraryFile]? = nil,
+    collapsedSeries: CollapsedSeries? = nil
+  ) {
+    self.id = id
+    self.libraryID = libraryID
+    self.media = media
+    self.addedAt = addedAt
+    self.updatedAt = updatedAt
+    self.libraryFiles = libraryFiles
+    self.collapsedSeries = collapsedSeries
+  }
+
   @MainActor
   public func coverURL(raw: Bool = false) -> URL? {
     guard let serverURL = Audiobookshelf.shared.serverURL else { return nil }
+    if let silo = AudioSiloID.decode(id) {
+      var url = serverURL.appendingPathComponent("api/v1/libraries/\(silo.libraryID)/cover")
+      var items = [URLQueryItem(name: "path", value: silo.relPath)]
+      let ts = Int(updatedAt.timeIntervalSince1970 * 1000)
+      if ts > 0 {
+        items.append(URLQueryItem(name: "ts", value: String(ts)))
+      }
+      url.append(queryItems: items)
+      return url
+    }
+
     var url = serverURL.appendingPathComponent("api/items/\(id)/cover")
     url.append(queryItems: [URLQueryItem(name: "ts", value: String(Int(updatedAt.timeIntervalSince1970 * 1000)))])
 
@@ -113,6 +142,28 @@ extension Book {
     public let ebookFile: LibraryFile?
     public let ebookFormat: String?
 
+    public init(
+      metadata: Metadata,
+      duration: Double? = nil,
+      size: Int64? = nil,
+      numTracks: Int? = nil,
+      chapters: [Chapter]? = nil,
+      tracks: [AudioTrack]? = nil,
+      tags: [String]? = nil,
+      ebookFile: LibraryFile? = nil,
+      ebookFormat: String? = nil
+    ) {
+      self.metadata = metadata
+      self.duration = duration
+      self.size = size
+      self.numTracks = numTracks
+      self.chapters = chapters
+      self.tracks = tracks
+      self.tags = tags
+      self.ebookFile = ebookFile
+      self.ebookFormat = ebookFormat
+    }
+
     public struct Metadata: Sendable {
       public let title: String
       public let titleIgnorePrefix: String
@@ -134,6 +185,50 @@ extension Book {
       public let language: String?
       public let explicit: Bool?
       public let abridged: Bool?
+
+      public init(
+        title: String,
+        titleIgnorePrefix: String? = nil,
+        subtitle: String? = nil,
+        authors: [Author]? = nil,
+        narrators: [String]? = nil,
+        series: [Series]? = nil,
+        publishedYear: String? = nil,
+        publishedDate: String? = nil,
+        authorName: String? = nil,
+        narratorName: String? = nil,
+        seriesName: String? = nil,
+        publisher: String? = nil,
+        description: String? = nil,
+        descriptionPlain: String? = nil,
+        genres: [String]? = nil,
+        isbn: String? = nil,
+        asin: String? = nil,
+        language: String? = nil,
+        explicit: Bool? = nil,
+        abridged: Bool? = nil
+      ) {
+        self.title = title
+        self.titleIgnorePrefix = titleIgnorePrefix ?? title
+        self.subtitle = subtitle
+        self.authors = authors
+        self.narrators = narrators
+        self.series = series
+        self.publishedYear = publishedYear
+        self.publishedDate = publishedDate
+        self.authorName = authorName
+        self.narratorName = narratorName
+        self.seriesName = seriesName
+        self.publisher = publisher
+        self.description = description
+        self.descriptionPlain = descriptionPlain
+        self.genres = genres
+        self.isbn = isbn
+        self.asin = asin
+        self.language = language
+        self.explicit = explicit
+        self.abridged = abridged
+      }
     }
 
     public struct Author: Codable, Sendable {
@@ -145,6 +240,12 @@ extension Book {
       public let id: String
       public let name: String
       public let sequence: String
+
+      public init(id: String, name: String, sequence: String) {
+        self.id = id
+        self.name = name
+        self.sequence = sequence
+      }
     }
 
     public struct Chapter: Codable, Sendable {
@@ -152,6 +253,13 @@ extension Book {
       public let start: Double
       public let end: Double
       public let title: String
+
+      public init(id: Int, start: Double, end: Double, title: String) {
+        self.id = id
+        self.start = start
+        self.end = end
+        self.title = title
+      }
     }
 
   }

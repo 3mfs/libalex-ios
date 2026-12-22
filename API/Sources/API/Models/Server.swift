@@ -6,6 +6,7 @@ import Foundation
 public final class Server {
   nonisolated public let id: String
   nonisolated public let baseURL: URL
+  nonisolated public let kind: ServerKind
   public internal(set) var token: Credentials
   public internal(set) var customHeaders: [String: String]
   public internal(set) var alias: String?
@@ -81,6 +82,7 @@ public final class Server {
   public init(connection: Connection) {
     self.id = connection.id
     self.baseURL = connection.serverURL
+    self.kind = connection.kind
     self.token = connection.token
     self.customHeaders = connection.customHeaders
     self.alias = connection.alias
@@ -118,12 +120,24 @@ extension Server {
     let task = Task { [routes, customHeaders] in
       let current = activeURL
       for route in routes {
-        let response = try? await NetworkDiscoveryService().fetchServerStatus(
-          serverURL: route,
-          headers: customHeaders,
-          timeout: route.routeProbeTimeout
-        )
-        guard response != nil else { continue }
+        let isReachable: Bool
+        switch kind {
+        case .audiobookshelf:
+          let response = try? await NetworkDiscoveryService().fetchServerStatus(
+            serverURL: route,
+            headers: customHeaders,
+            timeout: route.routeProbeTimeout
+          )
+          isReachable = response != nil
+        case .audioSilo:
+          let response = try? await NetworkDiscoveryService().fetchAudioSiloServerInfo(
+            serverURL: route,
+            headers: customHeaders,
+            timeout: route.routeProbeTimeout
+          )
+          isReachable = response != nil
+        }
+        guard isReachable else { continue }
         if activeURL == current {
           activate(route)
           if status == .connectionError {

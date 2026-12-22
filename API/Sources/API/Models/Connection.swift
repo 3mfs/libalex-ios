@@ -7,6 +7,7 @@ public struct Connection: Codable, Sendable {
   public let customHeaders: [String: String]
   public let alias: String?
   public let routes: [URL]
+  public let kind: ServerKind
 
   public init(
     id: String? = nil,
@@ -14,7 +15,8 @@ public struct Connection: Codable, Sendable {
     token: Credentials,
     customHeaders: [String: String] = [:],
     alias: String? = nil,
-    routes: [URL] = []
+    routes: [URL] = [],
+    kind: ServerKind = .audiobookshelf
   ) {
     self.id = id ?? UUID().uuidString
     self.serverURL = serverURL
@@ -22,6 +24,7 @@ public struct Connection: Codable, Sendable {
     self.customHeaders = customHeaders
     self.alias = alias
     self.routes = routes.insertingRoute(serverURL)
+    self.kind = kind
   }
 
   @MainActor
@@ -32,7 +35,8 @@ public struct Connection: Codable, Sendable {
       token: server.token,
       customHeaders: server.customHeaders,
       alias: server.alias,
-      routes: server.routes
+      routes: server.routes,
+      kind: server.kind
     )
   }
 
@@ -52,6 +56,7 @@ public struct Connection: Codable, Sendable {
     }
     customHeaders = try container.decode([String: String].self, forKey: .customHeaders)
     alias = try container.decodeIfPresent(String.self, forKey: .alias)
+    kind = try container.decodeIfPresent(ServerKind.self, forKey: .kind) ?? .audiobookshelf
 
     if let routes = try? container.decodeIfPresent([URL].self, forKey: .routes) {
       self.routes = routes.insertingRoute(serverURL)

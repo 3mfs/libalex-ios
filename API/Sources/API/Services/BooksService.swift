@@ -1,7 +1,10 @@
 import Foundation
 
-public final class BooksService {
+public final class BooksService: @unchecked Sendable {
   private let audiobookshelf: Audiobookshelf
+  private let cacheLock = NSLock()
+  private var audioSiloBooks: [String: AudioSiloBook] = [:]
+  private var audioSiloCursors: [String: [Int: String]] = [:]
 
   init(audiobookshelf: Audiobookshelf) {
     self.audiobookshelf = audiobookshelf
@@ -27,6 +30,15 @@ public final class BooksService {
     guard let library else {
       throw Audiobookshelf.AudiobookshelfError.networkError(
         "No library selected. Please select a library first."
+      )
+    }
+
+    if await audiobookshelf.authentication.server?.kind == .audioSilo {
+      return try await fetchAudioSiloBooks(
+        networkService: networkService,
+        libraryID: library,
+        limit: limit ?? 200,
+        page: page ?? 0
       )
     }
 
@@ -69,6 +81,15 @@ public final class BooksService {
       )
     }
 
+    if let silo = AudioSiloID.decode(id) {
+      return try await fetchAudioSiloBook(
+        networkService: networkService,
+        bookID: id,
+        libraryID: silo.libraryID,
+        relPath: silo.relPath
+      )
+    }
+
     let query: [String: String] = ["expanded": "1"]
 
     let request = NetworkRequest<Book>(
@@ -83,5 +104,277 @@ public final class BooksService {
     } catch {
       throw error
     }
+  }
+
+  private func fetchAudioSiloBooks(
+    networkService: NetworkService,
+    libraryID: String,
+    limit: Int,
+    page: Int
+  ) async throws -> Page<Book> {
+    var query: [String: String] = ["limit": String(limit)]
+    if page > 0 {
+      let cursor = cacheLock.withLock { audioSiloCursors[libraryID]?[page] }
+      guard let cursor, !cursor.isEmpty else {
+        return Page(results: [], total: 0, page: page)
+      }
+      query["cursor"] = cursor
+    }
+
+    let request = NetworkRequest<AudioSiloBooksPage>(
+      path: "/api/v1/libraries/\(libraryID)/books",
+      method: .get,
+      query: query,
+      timeout: 30
+    )
+
+    let response = try await networkService.send(request)
+    let pageData = response.value
+
+    if let nextCursor = pageData.nextCursor, !nextCursor.isEmpty {
+      cacheLock.withLock {
+        var cursors = audioSiloCursors[libraryID] ?? [:]
+        cursors[page + 1] = nextCursor
+        audioSiloCursors[libraryID] = cursors
+      }
+    }
+
+    let books = pageData.books.map { siloBook -> Book in
+      let bookID = AudioSiloID.encode(libraryID: siloBook.libraryId, relPath: siloBook.relPath)
+      cacheLock.withLock { audioSiloBooks[bookID] = siloBook }
+      return mapAudioSiloBook(siloBook, bookID: bookID, chaptersResponse: nil)
+    }
+
+    let hasMore = (pageData.nextCursor?.isEmpty == false)
+    let estimatedTotal = hasMore ? ((page + 2) * limit) : ((page * limit) + books.count)
+    return Page(results: books, total: estimatedTotal, page: page)
+  }
+
+  private func fetchAudioSiloBook(
+    networkService: NetworkService,
+    bookID: String,
+    libraryID: Int64,
+    relPath: String
+  ) async throws -> Book {
+    let chaptersRequest = NetworkRequest<AudioSiloChaptersResponse>(
+      path: "/api/v1/libraries/\(libraryID)/chapters",
+      method: .get,
+      query: ["path": relPath]
+    )
+    let chaptersResponse = try? await networkService.send(chaptersRequest).value
+
+    if let cached = cacheLock.withLock({ audioSiloBooks[bookID] }) {
+      return mapAudioSiloBook(cached, bookID: bookID, chaptersResponse: chaptersResponse)
+    }
+
+    let fallbackName = (relPath as NSString).lastPathComponent
+    let fallback = AudioSiloBook(
+      libraryId: libraryID,
+      relPath: relPath,
+      isFolder: false,
+      title: fallbackName.isEmpty ? "Book" : fallbackName,
+      author: "",
+      series: "",
+      seriesIndex: 0,
+      narrator: "",
+      duration: chaptersResponse?.duration ?? 0,
+      size: 0,
+      addedAt: nil,
+      genres: [],
+      coverVersion: nil
+    )
+    return mapAudioSiloBook(fallback, bookID: bookID, chaptersResponse: chaptersResponse)
+  }
+
+  private func mapAudioSiloBook(
+    _ remote: AudioSiloBook,
+    bookID: String,
+    chaptersResponse: AudioSiloChaptersResponse?
+  ) -> Book {
+    let addedDate = Self.parseISO8601(remote.addedAt) ?? Date(timeIntervalSince1970: 0)
+    let coverStamp: Date
+    if let version = remote.coverVersion, !version.isEmpty {
+      let hash = Self.stableHash(version) % 1_000_000_000
+      coverStamp = Date(timeIntervalSince1970: TimeInterval(hash) / 1000.0)
+    } else {
+      coverStamp = addedDate
+    }
+
+    var tracks: [AudioTrack]?
+    var chapters: [Book.Media.Chapter]?
+
+    if let chaptersResponse {
+      let sortedFiles = chaptersResponse.files.sorted { $0.seq < $1.seq }
+      var offset = 0.0
+      if sortedFiles.isEmpty {
+        tracks = [
+          AudioTrack(
+            index: 0,
+            startOffset: 0,
+            duration: chaptersResponse.duration > 0 ? chaptersResponse.duration : remote.duration,
+            title: remote.title,
+            metadata: AudioTrack.Metadata(
+              filename: (remote.relPath as NSString).lastPathComponent,
+              relPath: remote.relPath,
+              ext: (remote.relPath as NSString).pathExtension,
+              size: remote.size
+            )
+          )
+        ]
+      } else {
+        tracks = sortedFiles.map { file in
+          let track = AudioTrack(
+            index: file.seq,
+            startOffset: offset,
+            duration: file.duration,
+            title: (file.relPath as NSString).lastPathComponent,
+            metadata: AudioTrack.Metadata(
+              filename: (file.relPath as NSString).lastPathComponent,
+              relPath: file.relPath,
+              ext: (file.relPath as NSString).pathExtension,
+              size: file.size
+            )
+          )
+          offset += file.duration
+          return track
+        }
+      }
+
+      if !chaptersResponse.chapters.isEmpty {
+        chapters = chaptersResponse.chapters.map { chapter in
+          let span = max(0, chapter.end - chapter.start)
+          return Book.Media.Chapter(
+            id: chapter.index,
+            start: chapter.bookOffset,
+            end: chapter.bookOffset + span,
+            title: chapter.title.isEmpty ? "Chapter \(chapter.index + 1)" : chapter.title
+          )
+        }
+      }
+    }
+
+    let seriesList: [Book.Media.Series]? =
+      remote.series.isEmpty
+      ? nil
+      : [
+        Book.Media.Series(
+          id: remote.series,
+          name: remote.series,
+          sequence: remote.seriesIndex > 0 ? String(format: "%g", remote.seriesIndex) : ""
+        )
+      ]
+
+    let authorsList: [Book.Media.Author]? =
+      remote.author.isEmpty
+      ? nil
+      : [Book.Media.Author(id: remote.author, name: remote.author)]
+
+    let narratorsList: [String]? = remote.narrator.isEmpty ? nil : [remote.narrator]
+
+    let metadata = Book.Media.Metadata(
+      title: remote.title.isEmpty ? (remote.relPath as NSString).lastPathComponent : remote.title,
+      authors: authorsList,
+      narrators: narratorsList,
+      series: seriesList,
+      authorName: remote.author.isEmpty ? nil : remote.author,
+      narratorName: remote.narrator.isEmpty ? nil : remote.narrator,
+      seriesName: remote.series.isEmpty ? nil : remote.series,
+      genres: remote.genres.isEmpty ? nil : remote.genres
+    )
+
+    let totalDuration = chaptersResponse?.duration ?? remote.duration
+    let media = Book.Media(
+      metadata: metadata,
+      duration: totalDuration,
+      size: remote.size,
+      numTracks: tracks?.count ?? 1,
+      chapters: chapters,
+      tracks: tracks
+    )
+
+    return Book(
+      id: bookID,
+      libraryID: String(remote.libraryId),
+      media: media,
+      addedAt: addedDate,
+      updatedAt: coverStamp
+    )
+  }
+
+  private static func stableHash(_ value: String) -> UInt64 {
+    var hash: UInt64 = 14_695_981_039_346_656_037
+    for byte in value.utf8 {
+      hash ^= UInt64(byte)
+      hash &*= 1_099_511_628_211
+    }
+    return hash
+  }
+
+  private static func parseISO8601(_ value: String?) -> Date? {
+    guard let value, !value.isEmpty else { return nil }
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    if let date = formatter.date(from: value) {
+      return date
+    }
+    formatter.formatOptions = [.withInternetDateTime]
+    return formatter.date(from: value)
+  }
+
+  public func updateMetadata(bookID: String, update: BookMetadataUpdate) async throws {
+    if AudioSiloID.isAudioSilo(bookID) {
+      throw Audiobookshelf.AudiobookshelfError.networkError(
+        "AudioSilo servers do not support server-side metadata editing yet."
+      )
+    }
+
+    guard let networkService = audiobookshelf.networkService else {
+      throw Audiobookshelf.AudiobookshelfError.networkError(
+        "Network service not configured. Please login first."
+      )
+    }
+
+    struct MediaUpdateBody: Encodable {
+      let metadata: BookMetadataUpdate
+    }
+
+    let request = NetworkRequest<Data>(
+      path: "/api/items/\(bookID)/media",
+      method: .patch,
+      body: MediaUpdateBody(metadata: update),
+      timeout: 30
+    )
+
+    _ = try await networkService.send(request)
+  }
+
+  public func searchMetadata(
+    title: String,
+    author: String? = nil,
+    provider: String = "audible"
+  ) async throws -> [BookMetadataSearchResult] {
+    guard let networkService = audiobookshelf.networkService else {
+      throw Audiobookshelf.AudiobookshelfError.networkError(
+        "Network service not configured. Please login first."
+      )
+    }
+
+    var query: [String: String] = [
+      "title": title,
+      "provider": provider,
+    ]
+    if let author, !author.isEmpty {
+      query["author"] = author
+    }
+
+    let request = NetworkRequest<[BookMetadataSearchResult]>(
+      path: "/api/search/books",
+      method: .get,
+      query: query,
+      timeout: 30
+    )
+
+    let response = try await networkService.send(request)
+    return response.value
   }
 }

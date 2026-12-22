@@ -72,16 +72,10 @@ struct SettingsView: View {
 
         Section {
           externalLink(
-            url: "https://github.com/AudioBooth/AudioBooth/issues",
+            url: "https://github.com/3mfs/libalex-ios/issues",
             systemImage: "questionmark.bubble",
             tint: .blue,
             title: "Help & Feedback"
-          )
-          externalLink(
-            url: "mailto:AudioBooth@proton.me",
-            systemImage: "envelope",
-            tint: .orange,
-            title: "Email Support"
           )
         } header: {
           Text("Support")
@@ -95,7 +89,7 @@ struct SettingsView: View {
             title: "Terms of Use"
           )
           externalLink(
-            url: "https://github.com/AudioBooth/AudioBooth/blob/main/PRIVACY.md",
+            url: "https://github.com/3mfs/libalex-ios/blob/main/PRIVACY.md",
             systemImage: "hand.raised",
             tint: .brown,
             title: "Privacy Policy"

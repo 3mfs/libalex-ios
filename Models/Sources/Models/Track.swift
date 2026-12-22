@@ -22,6 +22,7 @@ public final class Track {
   public var mimeType: String?
 
   public var relativePath: URL?
+  public var serverPath: String?
 
   public init(from track: AudioTrack) {
     self.index = track.index
@@ -42,6 +43,7 @@ public final class Track {
     self.mimeType = track.mimeType
 
     self.relativePath = nil
+    self.serverPath = track.metadata?.relPath
   }
 
   public init(
@@ -59,7 +61,8 @@ public final class Track {
     channels: Int? = nil,
     channelLayout: String? = nil,
     mimeType: String? = nil,
-    relativePath: URL? = nil
+    relativePath: URL? = nil,
+    serverPath: String? = nil
   ) {
     self.index = index
     self.startOffset = startOffset
@@ -76,6 +79,7 @@ public final class Track {
     self.channelLayout = channelLayout
     self.mimeType = mimeType
     self.relativePath = relativePath
+    self.serverPath = serverPath
   }
 
   public var localPath: URL? {

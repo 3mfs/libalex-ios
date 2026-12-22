@@ -10,6 +10,26 @@ public struct SearchResponse: Decodable, Sendable {
   public let tags: [Tag]
   public let genres: [Genre]
 
+  public init(
+    book: [SearchBook] = [],
+    podcast: [SearchPodcast] = [],
+    episodes: [SearchPodcast] = [],
+    series: [Series] = [],
+    authors: [Author] = [],
+    narrators: [Narrator] = [],
+    tags: [Tag] = [],
+    genres: [Genre] = []
+  ) {
+    self.book = book
+    self.podcast = podcast
+    self.episodes = episodes
+    self.series = series
+    self.authors = authors
+    self.narrators = narrators
+    self.tags = tags
+    self.genres = genres
+  }
+
   enum CodingKeys: String, CodingKey {
     case book
     case podcast
@@ -37,6 +57,10 @@ public struct SearchResponse: Decodable, Sendable {
 extension SearchResponse {
   public struct SearchBook: Decodable, Sendable {
     public let libraryItem: Book
+
+    public init(libraryItem: Book) {
+      self.libraryItem = libraryItem
+    }
   }
 
   public struct SearchPodcast: Decodable, Sendable {

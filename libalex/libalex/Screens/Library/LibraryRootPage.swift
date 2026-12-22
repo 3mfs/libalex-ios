@@ -10,6 +10,25 @@ struct LibraryRootPage: View {
     case library
     case authors
     case narrators
+    case folders
+
+    var title: String {
+      switch self {
+      case .library: "Library"
+      case .authors: "Authors"
+      case .narrators: "Narrators"
+      case .folders: "Folders"
+      }
+    }
+
+    var systemImage: String {
+      switch self {
+      case .library: "books.vertical"
+      case .authors: "person.2"
+      case .narrators: "mic"
+      case .folders: "folder"
+      }
+    }
 
     var next: LibraryType {
       let all = LibraryType.allCases
@@ -30,15 +49,31 @@ struct LibraryRootPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
           ToolbarItem(placement: isPartiallyFolded ? .topBarLeading : .principal) {
-            Picker("Library Type", selection: $model.selected) {
-              Text("Library").tag(LibraryType.library)
-              Text("Authors").tag(LibraryType.authors)
-              Text("Narrators").tag(LibraryType.narrators)
+            let menu = Menu {
+              Picker("Library Type", selection: $model.selected) {
+                ForEach(LibraryType.allCases, id: \.self) { type in
+                  Label(type.title, systemImage: type.systemImage)
+                    .tag(type)
+                }
+              }
+            } label: {
+              HStack(spacing: 5) {
+                Text(model.selected.title)
+                  .fontWeight(.semibold)
+                Image(systemName: "chevron.down")
+                  .font(.caption.weight(.semibold))
+                  .foregroundStyle(.secondary)
+              }
+              .padding(.horizontal, 14)
+              .padding(.vertical, 7)
             }
-            .pickerStyle(.segmented)
-            .controlSize(.large)
             .tint(.primary)
-            .fixedSize(horizontal: true, vertical: true)
+
+            if #available(iOS 26.0, *) {
+              menu.glassEffect(.regular.interactive(), in: .capsule)
+            } else {
+              menu
+            }
           }
           .sharedBackgroundHidden()
         }
@@ -65,6 +100,9 @@ private struct LibraryRootContent: View {
           .transition(.opacity)
       case .narrators:
         NarratorsPage(model: narrators)
+          .transition(.opacity)
+      case .folders:
+        FoldersPage()
           .transition(.opacity)
       }
     }

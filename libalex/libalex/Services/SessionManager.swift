@@ -294,10 +294,12 @@ extension SessionManager {
       }
 
       do {
-        try await audiobookshelf.sessions.close(session.id)
-        AppLogger.session.info(
-          "Successfully closed remote session: \(session.id)"
-        )
+        if !AudioSiloID.isAudioSilo(session.libraryItemID) {
+          try await audiobookshelf.sessions.close(session.id)
+          AppLogger.session.info(
+            "Successfully closed remote session: \(session.id)"
+          )
+        }
         UserDefaults.standard.removeObject(forKey: sessionIDKey)
         UserDefaults.standard.removeObject(forKey: retryCountKey)
         cancelScheduledSessionClose()
@@ -387,18 +389,34 @@ extension SessionManager {
 
   private func uploadRemoteProgress(_ session: PlaybackSession) async throws {
     let timeListening = session.pendingListeningTime
-    try await audiobookshelf.sessions.sync(
-      session.id,
-      timeListened: timeListening,
-      currentTime: session.currentTime
-    )
+    if AudioSiloID.isAudioSilo(session.libraryItemID) {
+      try await audiobookshelf.progress.update(
+        bookID: session.libraryItemID,
+        currentTime: session.currentTime,
+        duration: session.duration
+      )
+    } else {
+      try await audiobookshelf.sessions.sync(
+        session.id,
+        timeListened: timeListening,
+        currentTime: session.currentTime
+      )
+    }
     session.timeListening += timeListening
     session.pendingListeningTime -= timeListening
     try session.save()
   }
 
   private func uploadLocalSession(_ session: PlaybackSession) async throws {
-    try await audiobookshelf.sessions.syncLocalSession(SessionSync(session))
+    if AudioSiloID.isAudioSilo(session.libraryItemID) {
+      try await audiobookshelf.progress.update(
+        bookID: session.libraryItemID,
+        currentTime: session.currentTime,
+        duration: session.duration
+      )
+    } else {
+      try await audiobookshelf.sessions.syncLocalSession(SessionSync(session))
+    }
     session.timeListening += session.pendingListeningTime
     session.pendingListeningTime = 0
     try session.save()

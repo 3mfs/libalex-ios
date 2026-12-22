@@ -87,6 +87,12 @@ struct BookDetailsView: View {
 
       ToolbarItem(placement: .topBarTrailing) {
         Menu {
+          if model.actions.contains(.editMetadata) {
+            Button(action: model.onEditMetadataTapped) {
+              Label("Edit Metadata", systemImage: "pencil")
+            }
+          }
+
           if model.actions.contains(.addToCollection) {
             Button(action: { collectionSelector = .collections }) {
               Label("Add to Collection", systemImage: "square.stack.3d.up.fill")
@@ -103,7 +109,9 @@ struct BookDetailsView: View {
             }
           }
 
-          if Audiobookshelf.shared.authentication.server?.permissions?.download == true {
+          if Audiobookshelf.shared.authentication.server?.permissions?.download == true
+            || Audiobookshelf.shared.authentication.server?.kind == .audioSilo
+          {
             Button(action: { model.onDownloadTapped() }) {
               switch model.downloadState {
               case .downloading:
@@ -175,6 +183,9 @@ struct BookDetailsView: View {
       if let bookmarks = model.bookmarks {
         BookmarkViewerSheet(model: bookmarks)
       }
+    }
+    .sheet(item: $model.editMetadataSheet) { sheetModel in
+      EditBookMetadataSheet(model: sheetModel)
     }
     .onAppear(perform: model.onAppear)
   }
@@ -715,6 +726,7 @@ extension BookDetailsView {
       static let writeNFCTag = Actions(rawValue: 1 << 6)
       static let sendToEbook = Actions(rawValue: 1 << 8)
       static let downloadToWatch = Actions(rawValue: 1 << 9)
+      static let editMetadata = Actions(rawValue: 1 << 10)
     }
 
     let bookID: String
@@ -740,6 +752,7 @@ extension BookDetailsView {
     var bookmarks: BookmarkViewerSheet.Model?
     var ereaderDevices: [String]
     var ebookReader: EbookReaderView.Model?
+    var editMetadataSheet: EditBookMetadataSheet.Model?
     var isPreparingNarration = false
 
     var tabs: [ContentTab]
@@ -753,6 +766,7 @@ extension BookDetailsView {
     func onMarkFinishedTapped() {}
     func onResetProgressTapped() {}
     func onWriteTagTapped() {}
+    func onEditMetadataTapped() {}
     func onSendToEbookTapped(_ device: String) {}
     func onAddToQueueTapped() {}
     func onRemoveFromQueueTapped() {}

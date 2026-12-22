@@ -1,3 +1,4 @@
+import API
 import Foundation
 import SwiftData
 
@@ -69,6 +70,15 @@ public final class PlaybackSession {
 
   public func remoteURL(for track: Track) -> URL? {
     guard let baseURL else { return nil }
+    if let silo = AudioSiloID.decode(libraryItemID) {
+      let path = track.serverPath ?? track.filename ?? silo.relPath
+      var components = URLComponents(
+        url: baseURL.appendingPathComponent("api/v1/libraries/\(silo.libraryID)/stream"),
+        resolvingAgainstBaseURL: false
+      )
+      components?.queryItems = [URLQueryItem(name: "path", value: path)]
+      return components?.url
+    }
     return baseURL.appendingPathComponent("track/\(track.index)")
   }
 }

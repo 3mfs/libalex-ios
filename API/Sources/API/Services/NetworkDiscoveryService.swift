@@ -23,6 +23,27 @@ public final class NetworkDiscoveryService: @unchecked Sendable {
     return response.value
   }
 
+  public func fetchAudioSiloServerInfo(
+    serverURL: URL,
+    headers: [String: String] = [:],
+    timeout: TimeInterval = 3.0
+  ) async throws -> AudioSiloServerInfo {
+    let client = NetworkService(baseURL: serverURL)
+
+    let request = NetworkRequest<AudioSiloServerInfo>(
+      path: "/api/v1/server",
+      method: .get,
+      headers: headers,
+      timeout: timeout
+    )
+
+    let response = try await client.send(request)
+    guard !response.value.api.isEmpty else {
+      throw Audiobookshelf.AudiobookshelfError.networkError("Not an AudioSilo server")
+    }
+    return response.value
+  }
+
   public func discoverServers(port: Int? = nil) async -> [DiscoveredServer] {
     let discoveryPort = port ?? defaultPort
     let networkRanges = await getNetworkRanges()

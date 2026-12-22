@@ -31,14 +31,14 @@ final class OIDCAuthenticationManager {
     if #available(iOS 17.4, *) {
       callbackURL = try await session.authenticate(
         using: redirectURL,
-        callback: .customScheme("audiobooth"),
+        callback: .customScheme("libalex"),
         preferredBrowserSession: .shared,
         additionalHeaderFields: customHeaders
       )
     } else {
       callbackURL = try await session.authenticate(
         using: redirectURL,
-        callbackURLScheme: "audiobooth",
+        callbackURLScheme: "libalex",
         preferredBrowserSession: .shared
       )
     }
@@ -114,11 +114,11 @@ final class OIDCAuthenticationManager {
       resolvingAgainstBaseURL: false
     )
     components?.queryItems = [
-      URLQueryItem(name: "client_id", value: "AudioBooth"),
+      URLQueryItem(name: "client_id", value: "libalex"),
       URLQueryItem(name: "response_type", value: "code"),
       URLQueryItem(name: "scope", value: "openid"),
-      URLQueryItem(name: "redirect_uri", value: "audiobooth://oauth"),
-      URLQueryItem(name: "callback", value: "audiobooth://oauth"),
+      URLQueryItem(name: "redirect_uri", value: "libalex://oauth"),
+      URLQueryItem(name: "callback", value: "libalex://oauth"),
       URLQueryItem(name: "code_challenge", value: pkce.challenge),
       URLQueryItem(name: "code_challenge_method", value: "S256"),
     ]
@@ -235,7 +235,7 @@ enum OIDCError: LocalizedError {
   var errorDescription: String? {
     switch self {
     case .invalidCallback:
-      return "Add **audiobooth://oauth** to your **Allowed Mobile Redirect URIs**"
+      return "Add **libalex://oauth** to your **Allowed Mobile Redirect URIs**"
     case .authenticationFailed(let error):
       return "Authentication failed: \(error)"
     case .noAuthorizationCode(let available):

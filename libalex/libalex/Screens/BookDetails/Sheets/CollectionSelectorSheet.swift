@@ -40,7 +40,7 @@ struct CollectionSelectorSheet: View {
           CollectionDetailPage(model: CollectionDetailPageModel(collectionID: id, mode: .playlists))
         case .book(let id):
           BookDetailsView(model: BookDetailsViewModel(bookID: id))
-        case .series, .author, .narrator, .genre, .tag, .offline, .collection, .stats, .authorLibrary, .podcast,
+        case .series, .author, .narrator, .genre, .tag, .offline, .collection, .folder, .stats, .authorLibrary, .podcast,
           .podcastFeed:
           EmptyView()
         }

@@ -104,6 +104,16 @@ struct ServerView: View {
     } message: {
       Text("Enter the port number to scan for Audiobookshelf servers on your local network.")
     }
+    .alert("Insecure Connection", isPresented: $model.showHTTPLoginWarning) {
+      Button("Cancel", role: .cancel) {
+        model.onCancelHTTPLogin()
+      }
+      Button("Continue", role: .destructive) {
+        model.onConfirmHTTPLogin()
+      }
+    } message: {
+      Text("This server uses unencrypted HTTP. Your credentials will be sent in plaintext over the network.")
+    }
     .onAppear(perform: model.onAppear)
   }
 
@@ -311,6 +321,7 @@ extension ServerView {
     var isDiscovering: Bool
     var isLoadingLibraries: Bool
     var showDiscoveryPortAlert: Bool
+    var showHTTPLoginWarning: Bool = false
     var showLogoutConfirmation: Bool = false
 
     var serverURL: String
@@ -346,6 +357,8 @@ extension ServerView {
     func onLibraryTapped(_ library: Library) {}
     func onAliasChanged(_ newAlias: String) {}
     func onServerURLSubmit() {}
+    func onConfirmHTTPLogin() {}
+    func onCancelHTTPLogin() {}
 
     init(
       isDiscovering: Bool = false,

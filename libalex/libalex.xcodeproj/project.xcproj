@@ -141,6 +141,7 @@
     },
     { "path": "<PROJECT>/../CHANGELOG.md", "target-membership": [ "libalex/resources" ] },
     { "kind": "folder", "path": "libalex TV", "target-membership": [ "libalex TV" ] },
+    { "kind": "folder", "path": "libalexTests", "target-membership": [ "libalexTests" ] },
     {
       "kind": "folder",
       "path": "libalex TV TopShelf",
@@ -198,6 +199,7 @@
         { "path": "<PRODUCTS>/libalexWatchWidgetExtension.appex", "id": "3F5A20502F6E656C00CFD89E", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "libalex Watch App/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
         { "path": "<PRODUCTS>/libalex TV.app", "id": "3FE5B94E2F870F9800D43D43", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/libalex TV TopShelf.appex", "id": "3F8E88EA306F6996005AEA26", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "libalex TV/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
+        { "path": "<PRODUCTS>/libalexTests.xctest", "id": "3F9A11022F99000100000002", "type": "wrapper.cfbundle", "index": false },
       ],
     },
     { "path": "Signing.xcconfig" },
@@ -359,6 +361,29 @@
         "SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD": "NO",
         "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
         "TARGETED_DEVICE_FAMILY": "1,2,6",
+      },
+    }, {
+      "name": "libalexTests",
+      "id": "3F9A11012F99000100000001",
+      "product": "Products/libalexTests.xctest",
+      "product-type": "bundle.unit-test",
+      "dependencies": [
+        "libalex",
+      ],
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "build-settings": {
+        "BUNDLE_LOADER": "$(TEST_HOST)",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "IPHONEOS_DEPLOYMENT_TARGET": "17.0",
+        "PRODUCT_BUNDLE_IDENTIFIER": "$(ORG_IDENTIFIER).libalexTests",
+        "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
+        "TARGETED_DEVICE_FAMILY": "1,2",
+        "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/libalex.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/libalex",
+        "TEST_TARGET_NAME": "libalex",
       },
     }, {
       "name": "libalex Watch App",

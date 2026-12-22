@@ -14,6 +14,8 @@ final class ServerViewModel: ServerView.Model {
   private var libraryData: [API.Library] = []
   private var server: Server?
   private var pendingConnectionID: String?
+  private var detectedServerKind: ServerKind?
+  private var pendingHTTPLoginAction: (() -> Void)?
 
   private final class NewServerAuthViewModel: AuthenticationView.Model {
     weak var parent: ServerViewModel?
@@ -218,6 +220,23 @@ final class ServerViewModel: ServerView.Model {
       return
     }
 
+    let normalizedURL = buildFullServerURL()
+    if normalizedURL.lowercased().hasPrefix("http://") {
+      pendingHTTPLoginAction = { [weak self] in
+        self?.executeNewServerLogin(username: username, password: password, authModel: authModel)
+      }
+      showHTTPLoginWarning = true
+      return
+    }
+
+    executeNewServerLogin(username: username, password: password, authModel: authModel)
+  }
+
+  private func executeNewServerLogin(
+    username: String,
+    password: String,
+    authModel: AuthenticationView.Model
+  ) {
     authModel.isLoading = true
     let normalizedURL = buildFullServerURL()
     let headers = customHeaders.dictionary
@@ -228,7 +247,8 @@ final class ServerViewModel: ServerView.Model {
           serverURL: normalizedURL,
           username: username.trimmingCharacters(in: .whitespacesAndNewlines),
           password: password,
-          customHeaders: headers
+          customHeaders: headers,
+          serverKind: detectedServerKind
         )
         authModel.password = ""
         pendingConnectionID = connectionID
@@ -253,6 +273,22 @@ final class ServerViewModel: ServerView.Model {
       !trimmedKey.isEmpty
     else { return }
 
+    let normalizedURL = buildFullServerURL()
+    if normalizedURL.lowercased().hasPrefix("http://") {
+      pendingHTTPLoginAction = { [weak self] in
+        self?.executeNewServerAPIKeyLogin(trimmedKey: trimmedKey, authModel: authModel)
+      }
+      showHTTPLoginWarning = true
+      return
+    }
+
+    executeNewServerAPIKeyLogin(trimmedKey: trimmedKey, authModel: authModel)
+  }
+
+  private func executeNewServerAPIKeyLogin(
+    trimmedKey: String,
+    authModel: AuthenticationView.Model
+  ) {
     authModel.isLoading = true
     let normalizedURL = buildFullServerURL()
     let headers = customHeaders.dictionary
@@ -391,6 +427,18 @@ final class ServerViewModel: ServerView.Model {
     fetchServerStatusAndUpdateAuth()
   }
 
+  override func onConfirmHTTPLogin() {
+    let action = pendingHTTPLoginAction
+    pendingHTTPLoginAction = nil
+    showHTTPLoginWarning = false
+    action?()
+  }
+
+  override func onCancelHTTPLogin() {
+    pendingHTTPLoginAction = nil
+    showHTTPLoginWarning = false
+  }
+
   private func fetchServerStatusAndUpdateAuth() {
     let fullURL = buildFullServerURL()
     guard let serverURL = URL(string: fullURL) else { return }
@@ -403,11 +451,28 @@ final class ServerViewModel: ServerView.Model {
           serverURL: serverURL,
           headers: headers
         )
+        detectedServerKind = .audiobookshelf
         updateAuthenticationModel(with: status)
       } catch {
-        AppLogger.viewModel.error("Failed to fetch server status: \(error.localizedDescription)")
+        if let siloInfo = try? await audiobookshelf.networkDiscovery.fetchAudioSiloServerInfo(
+          serverURL: serverURL,
+          headers: customHeaders.dictionary
+        ) {
+          detectedServerKind = .audioSilo
+          updateAuthenticationModel(with: siloInfo)
+        } else {
+          AppLogger.viewModel.error("Failed to fetch server status: \(error.localizedDescription)")
+        }
       }
     }
+  }
+
+  private func updateAuthenticationModel(with siloInfo: AudioSiloServerInfo) {
+    guard let authModel = authenticationModel else { return }
+    warnings = nil
+    authModel.availableAuthMethods = [.usernamePassword]
+    authModel.authenticationMethod = .usernamePassword
+    authModel.serverURL = URL(string: buildFullServerURL())
   }
 
   private func updateAuthenticationModel(with status: ServerStatus) {
@@ -511,6 +576,8 @@ final class ServerViewModel: ServerView.Model {
           let defaultLibrary = libraries.first(where: { $0.id == defaultID })
         {
           onLibraryTapped(defaultLibrary)
+        } else if libraries.count == 1, let onlyLibrary = libraries.first {
+          onLibraryTapped(onlyLibrary)
         }
       }
     } catch {

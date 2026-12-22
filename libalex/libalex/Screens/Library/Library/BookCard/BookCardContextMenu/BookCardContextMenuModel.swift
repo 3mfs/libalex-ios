@@ -70,7 +70,8 @@ final class BookCardContextMenuModel: BookCardContextMenu.Model {
       actions: actions,
       authorInfo: authorInfo,
       narratorInfo: narratorInfo,
-      seriesInfo: seriesInfo
+      seriesInfo: seriesInfo,
+      bookID: item.bookID
     )
   }
 
@@ -161,7 +162,8 @@ final class BookCardContextMenuModel: BookCardContextMenu.Model {
       actions: actions,
       authorInfo: authorInfo,
       narratorInfo: narratorInfo,
-      seriesInfo: seriesInfo
+      seriesInfo: seriesInfo,
+      bookID: item.id
     )
   }
 

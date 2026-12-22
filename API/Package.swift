@@ -25,7 +25,11 @@ let package = Package(
         .product(name: "SimpleKeychain", package: "SimpleKeychain"),
         .product(name: "NukeUI", package: "Nuke"),
         .product(name: "Pulse", package: "Pulse"),
-      ],
-    )
+      ]
+    ),
+    .testTarget(
+      name: "APITests",
+      dependencies: ["API"]
+    ),
   ]
 )

@@ -20,6 +20,20 @@ public final class SearchService {
       )
     }
 
+    if await audiobookshelf.authentication.server?.kind == .audioSilo {
+      let page = try await audiobookshelf.books.fetch(limit: 200, page: 0, libraryID: library.id)
+      let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+      let matches = page.results.filter { book in
+        guard !needle.isEmpty else { return true }
+        return book.title.localizedCaseInsensitiveContains(needle)
+          || (book.authorName?.localizedCaseInsensitiveContains(needle) == true)
+          || (book.media.metadata.seriesName?.localizedCaseInsensitiveContains(needle) == true)
+          || (book.media.metadata.narratorName?.localizedCaseInsensitiveContains(needle) == true)
+          || (book.genres?.contains(where: { $0.localizedCaseInsensitiveContains(needle) }) == true)
+      }
+      return SearchResponse(book: matches.prefix(limit).map { SearchResponse.SearchBook(libraryItem: $0) })
+    }
+
     let request = NetworkRequest<SearchResponse>(
       path: "/api/libraries/\(library.id)/search",
       method: .get,

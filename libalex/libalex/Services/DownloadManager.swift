@@ -1442,15 +1442,29 @@ extension DownloadManager {
       )
 
       for apiTrack in book.tracks ?? [] {
-        guard let ino = apiTrack.ino else {
-          AppLogger.download.error("Track \(apiTrack.index) has no file id for book: \(itemID)")
-          throw URLError(.badServerResponse)
+        let trackURL: URL
+        if let silo = AudioSiloID.decode(itemID) {
+          let path = apiTrack.metadata?.relPath ?? apiTrack.metadata?.filename ?? silo.relPath
+          var components = URLComponents(
+            url: context.serverURL.appendingPathComponent("api/v1/libraries/\(silo.libraryID)/stream"),
+            resolvingAgainstBaseURL: false
+          )
+          components?.queryItems = [URLQueryItem(name: "path", value: path)]
+          guard let url = components?.url else {
+            throw URLError(.badURL)
+          }
+          trackURL = url
+        } else {
+          guard let ino = apiTrack.ino else {
+            AppLogger.download.error("Track \(apiTrack.index) has no file id for book: \(itemID)")
+            throw URLError(.badServerResponse)
+          }
+          trackURL = context.serverURL.appendingPathComponent(
+            "api/items/\(itemID)/file/\(ino)/download"
+          )
         }
 
         let expectedSize = apiTrack.metadata?.size ?? 0
-        let trackURL = context.serverURL.appendingPathComponent(
-          "api/items/\(itemID)/file/\(ino)/download"
-        )
 
         files.append(
           makeFile(
@@ -1586,6 +1600,9 @@ extension AudioTrack {
     default: break
     }
 
-    return metadata?.ext ?? ".mp3"
+    if let ext = metadata?.ext, !ext.isEmpty {
+      return ext.hasPrefix(".") ? ext : ".\(ext)"
+    }
+    return ".mp3"
   }
 }

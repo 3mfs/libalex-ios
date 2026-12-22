@@ -483,6 +483,9 @@ final class BookDetailsViewModel: BookDetailsView.Model {
 
     if authenticationService.server?.permissions?.update == true {
       updatedActions.insert(.addToCollection)
+      if authenticationService.server?.kind == .audiobookshelf {
+        updatedActions.insert(.editMetadata)
+      }
     }
 
     if let bookmarks, !bookmarks.bookmarks.isEmpty {
@@ -665,6 +668,29 @@ final class BookDetailsViewModel: BookDetailsView.Model {
     Task {
       await NFCWriter.write(bookID: bookID)
     }
+  }
+
+  override func onEditMetadataTapped() {
+    let firstSeries = series.first
+    editMetadataSheet = EditBookMetadataSheet.Model(
+      bookID: bookID,
+      title: title,
+      subtitle: subtitle ?? "",
+      authors: authors.map(\.name).joined(separator: ", "),
+      narrators: narrators.joined(separator: ", "),
+      seriesName: firstSeries?.name ?? "",
+      seriesSequence: firstSeries?.sequence ?? "",
+      genres: genres?.joined(separator: ", ") ?? "",
+      publisher: metadata.publisher ?? "",
+      publishedYear: metadata.publishedYear ?? "",
+      language: metadata.language ?? "",
+      isbn: book?.media.metadata.isbn ?? "",
+      asin: book?.media.metadata.asin ?? "",
+      description: description ?? "",
+      onSaved: { [weak self] in
+        await self?.loadBookFromAPI()
+      }
+    )
   }
 
   override func onSendToEbookTapped(_ device: String) {

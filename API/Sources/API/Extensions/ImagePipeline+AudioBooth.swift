@@ -3,15 +3,27 @@ import Nuke
 
 extension ImagePipeline {
   nonisolated private static let dataCache = try? DataCache(name: "me.jgrenier.audioBS.images")
+  nonisolated private static let urlCache = URLCache(
+    memoryCapacity: 20 * 1024 * 1024,
+    diskCapacity: 200 * 1024 * 1024
+  )
 
-  nonisolated static func audioBooth(customHeaders: [String: String]?) -> ImagePipeline {
+  nonisolated static func audioBooth(
+    customHeaders: [String: String]?,
+    authorizationHeader: String? = nil
+  ) -> ImagePipeline {
     ImagePipeline(delegate: RouteCacheKeyDelegate()) {
       let configuration = DataLoader.defaultConfiguration
-      configuration.urlCache = nil
-      configuration.httpAdditionalHeaders = customHeaders
+      configuration.urlCache = urlCache
+      var headers = customHeaders ?? [:]
+      if let authorizationHeader {
+        headers["Authorization"] = authorizationHeader
+      }
+      configuration.httpAdditionalHeaders = headers.isEmpty ? nil : headers
       $0.dataLoader = DataLoader(configuration: configuration)
 
       $0.dataCache = dataCache
+      $0.dataCachePolicy = .storeAll
     }
   }
 }

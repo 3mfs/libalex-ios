@@ -104,6 +104,10 @@ public final class FilterDataService {
       )
     }
 
+    if audiobookshelf.authentication.server?.kind == .audioSilo {
+      return FilterData()
+    }
+
     struct Response: Codable {
       let filterdata: FilterData
     }

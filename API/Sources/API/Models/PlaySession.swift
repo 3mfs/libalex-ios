@@ -17,6 +17,30 @@ public struct PlaySession: Sendable {
     case podcast(Podcast)
   }
 
+  public init(
+    id: String,
+    userId: String,
+    libraryItemId: String,
+    episodeId: String? = nil,
+    mediaType: String? = nil,
+    currentTime: Double,
+    duration: Double,
+    audioTracks: [AudioTrack]? = nil,
+    chapters: [Book.Media.Chapter]? = nil,
+    libraryItem: LibraryItem
+  ) {
+    self.id = id
+    self.userId = userId
+    self.libraryItemId = libraryItemId
+    self.episodeId = episodeId
+    self.mediaType = mediaType
+    self.currentTime = currentTime
+    self.duration = duration
+    self.audioTracks = audioTracks
+    self.chapters = chapters
+    self.libraryItem = libraryItem
+  }
+
 }
 
 extension PlaySession: Codable {

@@ -30,7 +30,10 @@ public final class Audiobookshelf {
   private init() {
     setupNetworkService()
 
-    ImagePipeline.shared = .audioBooth(customHeaders: authentication.server?.customHeaders)
+    ImagePipeline.shared = .audioBooth(
+      customHeaders: authentication.server?.customHeaders,
+      authorizationHeader: authentication.server?.kind == .audioSilo ? authentication.server?.token.bearer : nil
+    )
   }
 
   public func logout(serverID: String) {

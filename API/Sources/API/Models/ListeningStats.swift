@@ -6,6 +6,13 @@ public struct ListeningStats: Codable {
   public let today: Double
   public let items: [String: Item]?
 
+  public init(totalTime: Double = 0, days: [String: Double] = [:], today: Double = 0, items: [String: Item]? = nil) {
+    self.totalTime = totalTime
+    self.days = days
+    self.today = today
+    self.items = items
+  }
+
   public struct Item: Codable {
     public let timeListening: Double?
     public let mediaMetadata: MediaMetadata?

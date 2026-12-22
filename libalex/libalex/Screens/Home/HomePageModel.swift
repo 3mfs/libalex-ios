@@ -476,28 +476,34 @@ extension HomePageModel {
     }
 
     do {
-      let data = try await Audiobookshelf.shared.authentication.authorize()
-      try? MediaProgress.syncFromAPI(
-        userData: data.user,
-        currentPlayingBookID: PlayerManager.shared.current?.id
-      )
-      downloadManager.removeCompleted()
-      try? Bookmark.syncFromAPI(userData: data.user)
+      if Audiobookshelf.shared.authentication.server?.kind == .audioSilo {
+        let personalized = try await Audiobookshelf.shared.libraries.fetchPersonalized()
+        guard personalized.libraryID == Audiobookshelf.shared.libraries.current?.id else { return }
+        processSections(personalized.sections)
+      } else {
+        let data = try await Audiobookshelf.shared.authentication.authorize()
+        try? MediaProgress.syncFromAPI(
+          userData: data.user,
+          currentPlayingBookID: PlayerManager.shared.current?.id
+        )
+        downloadManager.removeCompleted()
+        try? Bookmark.syncFromAPI(userData: data.user)
 
-      BookmarkSyncQueue.shared.syncPending()
+        BookmarkSyncQueue.shared.syncPending()
 
-      let version = data.serverSettings.version
-      if version.compare("2.22.0", options: .numeric) == .orderedAscending {
-        error =
-          "Some features may be limited on server version \(version). For the best experience, please update your server."
+        let version = data.serverSettings.version
+        if version.compare("2.22.0", options: .numeric) == .orderedAscending {
+          error =
+            "Some features may be limited on server version \(version). For the best experience, please update your server."
+        }
+
+        async let pinnedPlaylistFetch: Void = fetchPinnedPlaylist()
+        let personalized = try await Audiobookshelf.shared.libraries.fetchPersonalized()
+        guard personalized.libraryID == Audiobookshelf.shared.libraries.current?.id else { return }
+        await pinnedPlaylistFetch
+
+        processSections(personalized.sections)
       }
-
-      async let pinnedPlaylistFetch: Void = fetchPinnedPlaylist()
-      let personalized = try await Audiobookshelf.shared.libraries.fetchPersonalized()
-      guard personalized.libraryID == Audiobookshelf.shared.libraries.current?.id else { return }
-      await pinnedPlaylistFetch
-
-      processSections(personalized.sections)
     } catch {
       AppLogger.viewModel.error("Failed to fetch personalized content: \(error)")
     }

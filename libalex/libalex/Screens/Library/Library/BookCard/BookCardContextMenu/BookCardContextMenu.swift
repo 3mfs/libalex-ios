@@ -24,7 +24,9 @@ struct BookCardContextMenu: View {
           }
         }
 
-        if audiobookshelf.authentication.server?.permissions?.download == true {
+        if audiobookshelf.authentication.server?.permissions?.download == true
+          || audiobookshelf.authentication.server?.kind == .audioSilo
+        {
           switch model.downloadState {
           case .notDownloaded:
             Button(action: model.onDownloadTapped) {
@@ -77,6 +79,24 @@ struct BookCardContextMenu: View {
 
       Button(action: model.onAddToPlaylistTapped) {
         Label("Add to Playlist", systemImage: "text.badge.plus")
+      }
+
+      if let bookID = model.bookID, !LibraryFoldersStore.shared.folders.isEmpty {
+        Menu {
+          ForEach(LibraryFoldersStore.shared.folders) { folder in
+            Button {
+              LibraryFoldersStore.shared.toggleBook(folderID: folder.id, bookID: bookID)
+            } label: {
+              if folder.bookIDs.contains(bookID) {
+                Label(folder.name, systemImage: "checkmark")
+              } else {
+                Text(folder.name)
+              }
+            }
+          }
+        } label: {
+          Label("Folders", systemImage: "folder")
+        }
       }
 
       if model.authorInfo != nil || model.narratorInfo != nil || model.seriesInfo != nil {
@@ -150,6 +170,7 @@ extension BookCardContextMenu {
     let authorInfo: BookCard.Author?
     let narratorInfo: BookCard.Narrator?
     let seriesInfo: BookCard.Series?
+    let bookID: String?
 
     func onAppear() {}
     func onDownloadTapped() {}
@@ -170,13 +191,15 @@ extension BookCardContextMenu {
       actions: Actions = [],
       authorInfo: BookCard.Author? = nil,
       narratorInfo: BookCard.Narrator? = nil,
-      seriesInfo: BookCard.Series? = nil
+      seriesInfo: BookCard.Series? = nil,
+      bookID: String? = nil
     ) {
       self.downloadState = downloadState
       self.actions = actions
       self.authorInfo = authorInfo
       self.narratorInfo = narratorInfo
       self.seriesInfo = seriesInfo
+      self.bookID = bookID
     }
   }
 }

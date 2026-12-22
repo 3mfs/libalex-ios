@@ -79,10 +79,21 @@ public final class AuthenticationService: ObservableObject {
     username: String,
     password: String,
     customHeaders: [String: String] = [:],
-    existingServerID: String? = nil
+    existingServerID: String? = nil,
+    serverKind: ServerKind? = nil
   ) async throws -> String {
     guard let baseURL = URL(string: serverURL) else {
       throw Audiobookshelf.AudiobookshelfError.invalidURL
+    }
+
+    if serverKind == .audioSilo {
+      return try await loginWithAudioSilo(
+        baseURL: baseURL,
+        username: username,
+        password: password,
+        customHeaders: customHeaders,
+        existingServerID: existingServerID
+      )
     }
 
     let loginService = NetworkService(baseURL: baseURL)
@@ -96,6 +107,10 @@ public final class AuthenticationService: ObservableObject {
     var headers = customHeaders
     headers["x-return-tokens"] = "true"
 
+    AppLogger.authentication.info(
+      "Attempting password login to: \(baseURL.absoluteString)/login (customHeaders: \(customHeaders.count))"
+    )
+
     let request = NetworkRequest<Authorize>(
       path: "/login",
       method: .post,
@@ -103,7 +118,37 @@ public final class AuthenticationService: ObservableObject {
       headers: headers
     )
 
-    let response = try await loginService.send(request)
+    let response: NetworkResponse<Authorize>
+    do {
+      response = try await loginService.send(request)
+    } catch let error as NetworkError {
+      if serverKind == nil,
+        case .httpError(let statusCode, _) = error,
+        statusCode == 404 || statusCode == 405,
+        (try? await NetworkDiscoveryService().fetchAudioSiloServerInfo(
+          serverURL: baseURL,
+          headers: customHeaders
+        )) != nil
+      {
+        AppLogger.authentication.info("Detected AudioSilo server at \(baseURL.absoluteString); using AudioSilo login")
+        return try await loginWithAudioSilo(
+          baseURL: baseURL,
+          username: username,
+          password: password,
+          customHeaders: customHeaders,
+          existingServerID: existingServerID
+        )
+      }
+      AppLogger.authentication.error(
+        "Password login failed for \(baseURL.absoluteString): \(String(describing: error)) (\(error.localizedDescription))"
+      )
+      throw error
+    } catch {
+      AppLogger.authentication.error(
+        "Password login failed for \(baseURL.absoluteString): \(String(describing: error)) (\(error.localizedDescription))"
+      )
+      throw error
+    }
     guard let authToken = response.value.user.credentials else {
       throw Audiobookshelf.AudiobookshelfError.loginFailed("No token received from server")
     }
@@ -113,9 +158,73 @@ public final class AuthenticationService: ObservableObject {
       token: authToken,
       customHeaders: customHeaders,
       existingServerID: existingServerID,
-      username: response.value.user.username ?? username
+      username: response.value.user.username ?? username,
+      kind: .audiobookshelf
     )
     servers[connectionID]?.update(with: response.value)
+    return connectionID
+  }
+
+  private func loginWithAudioSilo(
+    baseURL: URL,
+    username: String,
+    password: String,
+    customHeaders: [String: String],
+    existingServerID: String?
+  ) async throws -> String {
+    let loginService = NetworkService(baseURL: baseURL)
+    let deviceIDKey = "audiosilo_device_id"
+    let deviceID: String
+    if let existing = UserDefaults.standard.string(forKey: deviceIDKey), !existing.isEmpty {
+      deviceID = existing
+    } else {
+      let generated = "libalex-\(UUID().uuidString)"
+      UserDefaults.standard.set(generated, forKey: deviceIDKey)
+      deviceID = generated
+    }
+
+    let deviceName = ProcessInfo.processInfo.hostName
+    let loginRequest = AudioSiloLoginRequest(
+      username: username.trimmingCharacters(in: .whitespacesAndNewlines),
+      password: password,
+      deviceName: deviceName,
+      deviceId: deviceID
+    )
+
+    AppLogger.authentication.info(
+      "Attempting AudioSilo login to: \(baseURL.absoluteString)/api/v1/auth/login"
+    )
+
+    let request = NetworkRequest<AudioSiloLoginResponse>(
+      path: "/api/v1/auth/login",
+      method: .post,
+      body: loginRequest,
+      headers: customHeaders
+    )
+
+    let response = try await loginService.send(request)
+    let token = Credentials.apiKey(key: response.value.token)
+
+    let connectionID = try upsertConnection(
+      serverURL: baseURL,
+      token: token,
+      customHeaders: customHeaders,
+      existingServerID: existingServerID,
+      username: response.value.user.username,
+      kind: .audioSilo
+    )
+
+    if let server = servers[connectionID] {
+      server.status = .connected
+      server.username = response.value.user.username
+      if let info = try? await NetworkDiscoveryService().fetchAudioSiloServerInfo(
+        serverURL: baseURL,
+        headers: customHeaders
+      ) {
+        server.serverVersion = info.version
+      }
+    }
+
     return connectionID
   }
 
@@ -201,7 +310,10 @@ public final class AuthenticationService: ObservableObject {
       throw Audiobookshelf.AudiobookshelfError.networkError("Server not found")
     }
     server = newServer
-    ImagePipeline.shared = .audioBooth(customHeaders: newServer.customHeaders)
+    ImagePipeline.shared = .audioBooth(
+      customHeaders: newServer.customHeaders,
+      authorizationHeader: newServer.kind == .audioSilo ? newServer.token.bearer : nil
+    )
   }
 
   @discardableResult
@@ -240,8 +352,6 @@ public final class AuthenticationService: ObservableObject {
       throw Audiobookshelf.AudiobookshelfError.networkError("Server not found")
     }
 
-    let request = NetworkRequest<Authorize>(path: "/api/authorize", method: .post, body: nil)
-
     let routeService = NetworkService(baseURL: url) {
       let freshToken = try? await server.freshToken
       guard let credentials = freshToken else { return [:] }
@@ -250,7 +360,13 @@ public final class AuthenticationService: ObservableObject {
       return headers
     }
 
-    _ = try await routeService.send(request)
+    if server.kind == .audioSilo {
+      let request = NetworkRequest<AudioSiloLibrariesResponse>(path: "/api/v1/libraries", method: .get)
+      _ = try await routeService.send(request)
+    } else {
+      let request = NetworkRequest<Authorize>(path: "/api/authorize", method: .post, body: nil)
+      _ = try await routeService.send(request)
+    }
   }
 
   public func updateRoutes(_ serverID: String, routes: [URL]) {
@@ -278,7 +394,10 @@ public final class AuthenticationService: ObservableObject {
     server.customHeaders = customHeaders
 
     if self.server?.id == serverID {
-      ImagePipeline.shared = .audioBooth(customHeaders: customHeaders)
+      ImagePipeline.shared = .audioBooth(
+        customHeaders: customHeaders,
+        authorizationHeader: server.kind == .audioSilo ? server.token.bearer : nil
+      )
     }
 
     var allConnections = connections
@@ -383,7 +502,8 @@ public final class AuthenticationService: ObservableObject {
     token: Credentials,
     customHeaders: [String: String],
     existingServerID: String?,
-    username: String?
+    username: String?,
+    kind: ServerKind = .audiobookshelf
   ) throws -> String {
     let matchedServerID =
       existingServerID
@@ -403,7 +523,8 @@ public final class AuthenticationService: ObservableObject {
         token: token,
         customHeaders: customHeaders,
         alias: existingServer.alias,
-        routes: existingServer.routes
+        routes: existingServer.routes,
+        kind: kind
       )
 
       var allConnections = connections
@@ -415,7 +536,8 @@ public final class AuthenticationService: ObservableObject {
       let newConnection = Connection(
         serverURL: serverURL,
         token: token,
-        customHeaders: customHeaders
+        customHeaders: customHeaders,
+        kind: kind
       )
       let newServer = Server(connection: newConnection)
 
@@ -430,6 +552,12 @@ public final class AuthenticationService: ObservableObject {
   }
 
   public func logout(serverID: String) {
+    if let targetServer = servers[serverID], targetServer.kind == .audioSilo {
+      let logoutService = NetworkService(server: targetServer)
+      Task {
+        _ = try? await logoutService.send(NetworkRequest<Data>(path: "/api/v1/auth/logout", method: .post))
+      }
+    }
     if server?.id == serverID {
       audiobookshelf.libraries.current = nil
       ImagePipeline.shared.cache.removeAll()
@@ -505,6 +633,10 @@ public final class AuthenticationService: ObservableObject {
   }
 
   public func fetchListeningStats() async throws -> ListeningStats {
+    if server?.kind == .audioSilo {
+      return ListeningStats()
+    }
+
     guard let networkService = audiobookshelf.networkService else {
       throw Audiobookshelf.AudiobookshelfError.networkError(
         "Network service not configured. Please login first."

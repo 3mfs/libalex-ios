@@ -118,6 +118,39 @@ public final class LibrariesService: ObservableObject {
       networkService = service
     }
 
+    let activeServerID = audiobookshelf.authentication.server?.id
+    let targetServerID = serverID ?? activeServerID ?? ""
+    let targetServer = serverID.flatMap { audiobookshelf.authentication.servers[$0] } ?? audiobookshelf.authentication.server
+
+    if targetServer?.kind == .audioSilo {
+      let request = NetworkRequest<AudioSiloLibrariesResponse>(
+        path: "/api/v1/libraries",
+        method: .get
+      )
+      do {
+        let response = try await networkService.send(request)
+        let fetched = response.value.libraries
+          .filter { $0.kind == "books" }
+          .sorted { $0.sortOrder < $1.sortOrder }
+          .map {
+            Library(
+              id: String($0.id),
+              name: $0.name,
+              mediaType: .book,
+              serverID: targetServerID
+            )
+          }
+        if serverID == nil || serverID == activeServerID {
+          libraries = fetched
+        }
+        return fetched
+      } catch {
+        throw Audiobookshelf.AudiobookshelfError.networkError(
+          "Failed to fetch libraries: \(error.localizedDescription)"
+        )
+      }
+    }
+
     struct Response: Codable {
       let libraries: [Library]
     }
@@ -129,8 +162,6 @@ public final class LibrariesService: ObservableObject {
 
     do {
       let response = try await networkService.send(request)
-      let activeServerID = audiobookshelf.authentication.server?.id
-      let targetServerID = serverID ?? activeServerID ?? ""
       let fetched = response.value.libraries.map { library in
         var stamped = library
         stamped.serverID = targetServerID
@@ -165,6 +196,10 @@ public final class LibrariesService: ObservableObject {
       throw Audiobookshelf.AudiobookshelfError.networkError(
         "No library selected. Please select a library first."
       )
+    }
+
+    if audiobookshelf.authentication.server?.kind == .audioSilo {
+      return try await fetchAudioSiloPersonalized(networkService: networkService, library: library)
     }
 
     let request = NetworkRequest<[Personalized.Section]>(
@@ -230,6 +265,61 @@ public final class LibrariesService: ObservableObject {
         "Failed to fetch recent episodes: \(error.localizedDescription)"
       )
     }
+  }
+
+  private func fetchAudioSiloPersonalized(
+    networkService: NetworkService,
+    library: Library
+  ) async throws -> Personalized {
+    let booksPage = try await audiobookshelf.books.fetch(limit: 200, page: 0, libraryID: library.id)
+    let progressResponse = try? await networkService.send(
+      NetworkRequest<AudioSiloProgressListResponse>(path: "/api/v1/me/progress", method: .get)
+    ).value
+
+    var sections: [Personalized.Section] = []
+
+    if let progressList = progressResponse?.progress, let libraryIntID = Int64(library.id) {
+      let inProgressByPath = Dictionary(
+        uniqueKeysWithValues: progressList
+          .filter { $0.libraryId == libraryIntID && $0.position > 0 && !$0.finished }
+          .map { ($0.path, $0) }
+      )
+      let continueBooks = booksPage.results.filter { book in
+        guard let silo = AudioSiloID.decode(book.id) else { return false }
+        return inProgressByPath[silo.relPath] != nil
+      }
+      if !continueBooks.isEmpty {
+        sections.append(
+          Personalized.Section(
+            id: "continue-listening",
+            label: "Continue Listening",
+            entities: .books(continueBooks)
+          )
+        )
+      }
+    }
+
+    let recentBooks = Array(
+      booksPage.results
+        .sorted { $0.addedAt > $1.addedAt }
+        .prefix(20)
+    )
+    if !recentBooks.isEmpty {
+      sections.append(
+        Personalized.Section(
+          id: "recently-added",
+          label: "Recently Added",
+          entities: .books(recentBooks)
+        )
+      )
+    }
+
+    let personalized = Personalized(libraryID: library.id, sections: sections)
+    if let data = try? JSONEncoder().encode(personalized) {
+      let key = Keys.personalized(libraryID: personalized.libraryID)
+      audiobookshelf.authentication.server?.storage.set(data, forKey: key)
+    }
+    return personalized
   }
 
 }

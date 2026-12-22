@@ -1,6 +1,6 @@
 import Foundation
 
-public final class ProgressService {
+public final class ProgressService: @unchecked Sendable {
   private let audiobookshelf: Audiobookshelf
 
   init(audiobookshelf: Audiobookshelf) {
@@ -8,6 +8,35 @@ public final class ProgressService {
   }
 
   public func fetch(bookID: String) async throws -> User.MediaProgress? {
+    if let silo = AudioSiloID.decode(bookID) {
+      let request = NetworkRequest<AudioSiloProgressListResponse>(
+        path: "/api/v1/me/progress",
+        method: .get
+      )
+      do {
+        let list = try await send(request)
+        guard let match = list.progress.first(where: { $0.libraryId == silo.libraryID && $0.path == silo.relPath })
+        else { return nil }
+        let updatedAtMs = Self.parseISO8601Millis(match.updatedAt) ?? Int64(Date().timeIntervalSince1970 * 1000)
+        let progressRatio = match.duration > 0 ? min(1, max(0, match.position / match.duration)) : 0
+        return User.MediaProgress(
+          id: bookID,
+          libraryItemId: bookID,
+          duration: match.duration,
+          progress: progressRatio,
+          isFinished: match.finished,
+          startedAt: updatedAtMs,
+          finishedAt: match.finished ? updatedAtMs : nil,
+          currentTime: match.position,
+          lastUpdate: updatedAtMs
+        )
+      } catch {
+        throw Audiobookshelf.AudiobookshelfError.networkError(
+          "Failed to fetch media progress: \(error.localizedDescription)"
+        )
+      }
+    }
+
     let request = NetworkRequest<User.MediaProgress>(
       path: "/api/me/progress/\(bookID)",
       method: .get
@@ -35,6 +64,26 @@ public final class ProgressService {
     var progress: Double?
     if let currentTime, let duration, duration > 0 {
       progress = min(1, max(0, currentTime / duration))
+    }
+
+    if let silo = AudioSiloID.decode(bookID) {
+      let pos = currentTime ?? 0
+      let dur = duration ?? 0
+      let finished = isFinished ?? (dur > 0 && pos >= dur - 1.0)
+      let request = NetworkRequest<Data>(
+        path: "/api/v1/libraries/\(silo.libraryID)/progress",
+        method: .put,
+        body: AudioSiloProgressPutRequest(
+          position: pos,
+          duration: dur,
+          finished: finished,
+          playbackSpeed: 1.0,
+          updatedAt: Self.iso8601String(from: Date())
+        ),
+        query: ["path": silo.relPath]
+      )
+      _ = try await send(request, failure: "Failed to update book progress")
+      return
     }
 
     let request = NetworkRequest<Data>(
@@ -84,6 +133,23 @@ public final class ProgressService {
     let ebookProgress: Double?
     let ebookLocation: String?
     let isFinished: Bool?
+  }
+
+  private static func parseISO8601Millis(_ value: String) -> Int64? {
+    guard !value.isEmpty else { return nil }
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    if let date = formatter.date(from: value) {
+      return Int64(date.timeIntervalSince1970 * 1000)
+    }
+    formatter.formatOptions = [.withInternetDateTime]
+    return formatter.date(from: value).map { Int64($0.timeIntervalSince1970 * 1000) }
+  }
+
+  private static func iso8601String(from date: Date) -> String {
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return formatter.string(from: date)
   }
 
   private func send<T: Decodable>(_ request: NetworkRequest<T>, failure: String) async throws -> T {

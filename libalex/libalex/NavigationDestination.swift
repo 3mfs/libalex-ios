@@ -12,6 +12,7 @@ enum NavigationDestination: Hashable {
   case tag(name: String, libraryID: String? = nil)
   case playlist(id: String)
   case collection(id: String)
+  case folder(id: String)
   case podcastFeed(podcastID: String, podcastTitle: String, coverURL: URL?, feedURL: String)
   case offline
   case stats
@@ -42,6 +43,8 @@ extension NavigationDestination {
       CollectionDetailPage(model: CollectionDetailPageModel(collectionID: id, mode: .playlists))
     case .collection(let id):
       CollectionDetailPage(model: CollectionDetailPageModel(collectionID: id, mode: .collections))
+    case .folder(let id):
+      FolderDetailView(folderID: id)
     case .offline:
       OfflineListView(model: OfflineListViewModel())
     case .stats:
@@ -122,7 +125,7 @@ extension NavigationDestination {
     switch self {
     case .book, .podcast, .series:
       true
-    case .author, .authorLibrary, .narrator, .genre, .tag, .playlist, .collection, .podcastFeed, .offline, .stats:
+    case .author, .authorLibrary, .narrator, .genre, .tag, .playlist, .collection, .folder, .podcastFeed, .offline, .stats:
       false
     }
   }

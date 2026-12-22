@@ -20,6 +20,43 @@ public struct AudioTrack: Codable, Sendable {
     public let relPath: String?
     public let ext: String?
     public let size: Int64?
+
+    public init(filename: String?, relPath: String?, ext: String?, size: Int64?) {
+      self.filename = filename
+      self.relPath = relPath
+      self.ext = ext
+      self.size = size
+    }
+  }
+
+  public init(
+    index: Int,
+    startOffset: Double,
+    duration: Double,
+    title: String? = nil,
+    updatedAt: Date? = nil,
+    metadata: Metadata? = nil,
+    format: String? = nil,
+    bitRate: Int? = nil,
+    codec: String? = nil,
+    channels: Int? = nil,
+    channelLayout: String? = nil,
+    mimeType: String? = nil,
+    ino: String? = nil
+  ) {
+    self.index = index
+    self.startOffset = startOffset
+    self.duration = duration
+    self.title = title
+    self.updatedAt = updatedAt
+    self.metadata = metadata
+    self.format = format
+    self.bitRate = bitRate
+    self.codec = codec
+    self.channels = channels
+    self.channelLayout = channelLayout
+    self.mimeType = mimeType
+    self.ino = ino
   }
 }
 

@@ -311,22 +311,40 @@ struct HomePage: View {
         }
 
       case .books(let items):
-        Text(section.title)
-          .font(.title2)
-          .fontWeight(.semibold)
-          .frame(maxWidth: .infinity, alignment: .leading)
-          .padding(.horizontal)
-          .accessibilityAddTraits(.isHeader)
+        HStack {
+          Text(section.title)
+            .font(.title2)
+            .fontWeight(.semibold)
+            .foregroundColor(.primary)
+            .accessibilityAddTraits(.isHeader)
+
+          Spacer()
+
+          if items.count > 3 {
+            NavigationLink {
+              SectionBooksGridView(title: section.title, books: items)
+            } label: {
+              HStack(spacing: 4) {
+                Text("See All")
+                Image(systemName: "chevron.right")
+              }
+              .font(.subheadline.weight(.medium))
+              .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+          }
+        }
+        .padding(.horizontal)
 
         ScrollView(.horizontal, showsIndicators: false) {
-          HStack(alignment: .top, spacing: 16) {
+          LazyHStack(alignment: .top, spacing: 12) {
             ForEach(items, id: \.id) { book in
               BookCard(model: book)
             }
           }
           .padding(.horizontal)
         }
-        .environment(\.coverSize, cardWidth)
+        .environment(\.coverSize, cardWidth * 0.88)
 
       case .episodes(let items):
         Text(section.title)
@@ -584,4 +602,28 @@ extension HomePage.Model {
 
 #Preview("HomePage - With Continue Listening") {
   HomePage(model: .mock)
+}
+
+private struct SectionBooksGridView: View {
+  @Environment(\.appTheme) private var theme
+  let title: String
+  let books: [BookCard.Model]
+
+  private let columns = [
+    GridItem(.adaptive(minimum: 105, maximum: 150), spacing: 16, alignment: .top)
+  ]
+
+  var body: some View {
+    ScrollView {
+      LazyVGrid(columns: columns, spacing: 20) {
+        ForEach(books, id: \.id) { book in
+          BookCard(model: book)
+        }
+      }
+      .padding()
+    }
+    .background(theme.colors.background.page.ignoresSafeArea())
+    .navigationTitle(title)
+    .navigationBarTitleDisplayMode(.large)
+  }
 }

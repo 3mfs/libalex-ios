@@ -18,8 +18,8 @@ public final class SessionService {
 
     var clientName: String {
       switch self {
-      case .player: "AudioBooth iOS"
-      case .watch: "AudioBooth Watch"
+      case .player: "libalex iOS"
+      case .watch: "libalex Watch"
       }
     }
 
@@ -55,6 +55,10 @@ public final class SessionService {
       throw Audiobookshelf.AudiobookshelfError.networkError(
         "Network service not configured. Please login first."
       )
+    }
+
+    if AudioSiloID.isAudioSilo(itemID) {
+      return try await Self.startAudioSiloSession(itemID: itemID)
     }
 
     struct PlayRequest: Codable {
@@ -293,5 +297,23 @@ public final class SessionService {
         "Failed to fetch listening sessions: \(error.localizedDescription)"
       )
     }
+  }
+
+  @MainActor
+  private static func startAudioSiloSession(itemID: String) async throws -> PlaySession {
+    let abs = Audiobookshelf.shared
+    let book = try await abs.books.fetch(id: itemID)
+    let progress = try? await abs.progress.fetch(bookID: itemID)
+    return PlaySession(
+      id: UUID().uuidString,
+      userId: abs.authentication.server?.username ?? "",
+      libraryItemId: itemID,
+      mediaType: "book",
+      currentTime: progress?.currentTime ?? 0,
+      duration: book.duration,
+      audioTracks: book.tracks,
+      chapters: book.chapters,
+      libraryItem: .book(book)
+    )
   }
 }

@@ -18,6 +18,13 @@ public struct Library: Codable, Sendable, Equatable {
     case serverID
   }
 
+  public init(id: String, name: String, mediaType: MediaType = .book, serverID: String = "") {
+    self.id = id
+    self.name = name
+    self.mediaType = mediaType
+    self.serverID = serverID
+  }
+
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     id = try container.decode(String.self, forKey: .id)
