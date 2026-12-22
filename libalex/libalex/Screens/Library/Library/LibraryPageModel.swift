@@ -346,6 +346,18 @@ final class LibraryPageModel: LibraryPage.Model {
     showingFilterSelection = true
   }
 
+  override func onScanLibraryTapped() {
+    Task {
+      do {
+        try await Audiobookshelf.shared.libraries.scan()
+        Toast(success: "Library scan started").show()
+        await refresh()
+      } catch {
+        Toast(error: error.localizedDescription).show()
+      }
+    }
+  }
+
   override func onFilterPreferenceChanged(_ newFilter: FilterPicker.Model.Filter) {
     let resolved = newFilter == .all ? nil : newFilter
     guard filter != resolved else { return }

@@ -1,13 +1,89 @@
 import API
+import Nuke
+import PhotosUI
 import SwiftUI
+import UIKit
 
 struct EditBookMetadataSheet: View {
   @Environment(\.dismiss) private var dismiss
   @State var model: Model
+  @State private var selectedPhotoItem: PhotosPickerItem?
 
   var body: some View {
     NavigationStack {
       Form {
+        Section("Cover") {
+          if let data = model.selectedCoverData, let image = UIImage(data: data) {
+            HStack(spacing: 12) {
+              Image(uiImage: image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 60, height: 60)
+                .clipShape(RoundedRectangle(cornerRadius: 8))
+              Text("Selected Photo")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+              Spacer()
+              Button("Clear", role: .destructive) {
+                model.selectedCoverData = nil
+                selectedPhotoItem = nil
+              }
+            }
+          } else if let url = URL(string: model.coverURL.trimmingCharacters(in: .whitespacesAndNewlines)),
+            !model.coverURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+          {
+            HStack(spacing: 12) {
+              AsyncImage(url: url) { phase in
+                if case .success(let image) = phase {
+                  image.resizable().scaledToFill()
+                } else {
+                  Color.secondary.opacity(0.2)
+                }
+              }
+              .frame(width: 60, height: 60)
+              .clipShape(RoundedRectangle(cornerRadius: 8))
+              Text("New Cover URL")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+              Spacer()
+              Button("Clear", role: .destructive) {
+                model.coverURL = ""
+                model.coverIsFromSearch = false
+              }
+            }
+          }
+
+          PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
+            Label("Choose Cover from Photos", systemImage: "photo")
+          }
+          .onChange(of: selectedPhotoItem) { _, newItem in
+            guard let newItem else { return }
+            Task {
+              if let raw = try? await newItem.loadTransferable(type: Data.self),
+                let image = UIImage(data: raw),
+                let jpeg = image.jpegData(compressionQuality: 0.9)
+              {
+                model.selectedCoverData = jpeg
+                model.coverURL = ""
+                model.coverIsFromSearch = false
+              }
+            }
+          }
+
+          TextField("Cover Image URL", text: $model.coverURL)
+            .keyboardType(.URL)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .onChange(of: model.coverURL) { _, _ in
+              if model.selectedCoverData != nil {
+                model.selectedCoverData = nil
+              }
+              if !model.isApplyingSearchResult {
+                model.coverIsFromSearch = false
+              }
+            }
+        }
+
         Section("Basic") {
           TextField("Title", text: $model.title)
           TextField("Subtitle", text: $model.subtitle)
@@ -35,11 +111,15 @@ struct EditBookMetadataSheet: View {
         }
 
         Section("Lookup") {
-          Picker("Provider", selection: $model.provider) {
-            Text("Audible").tag("audible")
-            Text("Google Books").tag("google")
-            Text("Open Library").tag("openlibrary")
-            Text("iTunes").tag("itunes")
+          if AudioSiloID.decode(model.bookID) == nil {
+            Picker("Provider", selection: $model.provider) {
+              Text("Audible").tag("audible")
+              Text("Google Books").tag("google")
+              Text("Open Library").tag("openlibrary")
+              Text("iTunes").tag("itunes")
+            }
+          } else {
+            LabeledContent("Source", value: "AudioSilo Metadata")
           }
 
           Button {
@@ -129,6 +209,10 @@ extension EditBookMetadataSheet {
     var description: String
 
     var provider = "audible"
+    var coverURL = ""
+    var selectedCoverData: Data?
+    var coverIsFromSearch = false
+    var isApplyingSearchResult = false
     var isSearching = false
     var isSaving = false
     var searchResults: [BookMetadataSearchResult] = []
@@ -178,7 +262,8 @@ extension EditBookMetadataSheet {
         searchResults = try await Audiobookshelf.shared.books.searchMetadata(
           title: title.trimmingCharacters(in: .whitespacesAndNewlines),
           author: firstAuthor,
-          provider: provider
+          provider: provider,
+          bookID: bookID
         )
       } catch {
         Toast(error: error.localizedDescription).show()
@@ -201,6 +286,13 @@ extension EditBookMetadataSheet {
       if let value = result.isbn { isbn = value }
       if let value = result.asin { asin = value }
       if let value = result.description { description = value }
+      if let value = result.cover, !value.isEmpty {
+        isApplyingSearchResult = true
+        coverURL = value
+        selectedCoverData = nil
+        coverIsFromSearch = true
+        isApplyingSearchResult = false
+      }
     }
 
     func save() async -> Bool {
@@ -263,6 +355,18 @@ extension EditBookMetadataSheet {
 
       do {
         try await Audiobookshelf.shared.books.updateMetadata(bookID: bookID, update: update)
+        let trimmedCoverURL = coverURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let selectedCoverData {
+          try await Audiobookshelf.shared.books.updateCover(bookID: bookID, imageData: selectedCoverData)
+          ImagePipeline.shared.cache.removeAll()
+        } else if !trimmedCoverURL.isEmpty {
+          try await Audiobookshelf.shared.books.updateCover(
+            bookID: bookID,
+            urlString: trimmedCoverURL,
+            isCommunityURL: coverIsFromSearch
+          )
+          ImagePipeline.shared.cache.removeAll()
+        }
         Toast(success: "Metadata updated").show()
         await onSaved?()
         return true

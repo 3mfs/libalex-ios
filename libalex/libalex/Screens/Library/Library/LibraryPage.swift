@@ -232,6 +232,14 @@ struct LibraryPage: View {
               )
             }
           }
+
+          if model.isRoot, !model.isSelecting {
+            Divider()
+
+            Button(action: model.onScanLibraryTapped) {
+              Label("Scan Library", systemImage: "arrow.triangle.2.circlepath")
+            }
+          }
         } label: {
           Image(systemName: "ellipsis")
         }
@@ -402,6 +410,7 @@ extension LibraryPage {
     func onQueueChoiceSelected(_ choice: QueueChoice, scope: QueueChoice.Scope) {}
     func onResetAllProgressTapped() {}
     func onMarkAllFinishedTapped() {}
+    func onScanLibraryTapped() {}
     func onFilterButtonTapped() {}
     func onFilterPreferenceChanged(_ filter: FilterPicker.Model.Filter) {}
     func onSelectTapped() {}

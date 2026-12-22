@@ -69,6 +69,11 @@ public struct BookMetadataSearchResult: Decodable, Sendable, Identifiable {
   public struct SeriesItem: Decodable, Sendable {
     public let series: String?
     public let sequence: String?
+
+    public init(series: String?, sequence: String?) {
+      self.series = series
+      self.sequence = sequence
+    }
   }
 
   public let id = UUID()
@@ -85,6 +90,36 @@ public struct BookMetadataSearchResult: Decodable, Sendable, Identifiable {
   public let language: String?
   public let cover: String?
   public let series: [SeriesItem]?
+
+  public init(
+    title: String? = nil,
+    subtitle: String? = nil,
+    author: String? = nil,
+    narrator: String? = nil,
+    publisher: String? = nil,
+    publishedYear: String? = nil,
+    description: String? = nil,
+    genres: [String]? = nil,
+    isbn: String? = nil,
+    asin: String? = nil,
+    language: String? = nil,
+    cover: String? = nil,
+    series: [SeriesItem]? = nil
+  ) {
+    self.title = title
+    self.subtitle = subtitle
+    self.author = author
+    self.narrator = narrator
+    self.publisher = publisher
+    self.publishedYear = publishedYear
+    self.description = description
+    self.genres = genres
+    self.isbn = isbn
+    self.asin = asin
+    self.language = language
+    self.cover = cover
+    self.series = series
+  }
 
   enum CodingKeys: String, CodingKey {
     case title

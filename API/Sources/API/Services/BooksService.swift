@@ -377,14 +377,117 @@ public final class BooksService: @unchecked Sendable {
     _ = try await networkService.send(request)
   }
 
+  public func updateCover(
+    bookID: String,
+    imageData: Data,
+    mimeType: String = "image/jpeg"
+  ) async throws {
+    guard let networkService = audiobookshelf.networkService else {
+      throw Audiobookshelf.AudiobookshelfError.networkError(
+        "Network service not configured. Please login first."
+      )
+    }
+
+    if let silo = AudioSiloID.decode(bookID) {
+      let request = NetworkRequest<Data>(
+        path: "/api/v1/admin/libraries/\(silo.libraryID)/cover",
+        method: .put,
+        rawBody: imageData,
+        query: ["path": silo.relPath],
+        headers: ["Content-Type": mimeType],
+        timeout: 30
+      )
+      _ = try await networkService.send(request)
+      _ = cacheLock.withLock { audioSiloBooks.removeValue(forKey: bookID) }
+      return
+    }
+
+    let boundary = "Boundary-\(UUID().uuidString)"
+    let ext = mimeType == "image/png" ? "png" : "jpg"
+    var body = Data()
+    body.append(Data("--\(boundary)\r\n".utf8))
+    body.append(Data("Content-Disposition: form-data; name=\"cover\"; filename=\"cover.\(ext)\"\r\n".utf8))
+    body.append(Data("Content-Type: \(mimeType)\r\n\r\n".utf8))
+    body.append(imageData)
+    body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+
+    let request = NetworkRequest<Data>(
+      path: "/api/items/\(bookID)/cover",
+      method: .post,
+      rawBody: body,
+      headers: ["Content-Type": "multipart/form-data; boundary=\(boundary)"],
+      timeout: 30
+    )
+    _ = try await networkService.send(request)
+  }
+
+  public func updateCover(
+    bookID: String,
+    urlString: String,
+    isCommunityURL: Bool = false
+  ) async throws {
+    guard let networkService = audiobookshelf.networkService else {
+      throw Audiobookshelf.AudiobookshelfError.networkError(
+        "Network service not configured. Please login first."
+      )
+    }
+    guard let url = URL(string: urlString), url.scheme == "http" || url.scheme == "https" else {
+      throw Audiobookshelf.AudiobookshelfError.networkError("Cover URL must be an http(s) URL.")
+    }
+
+    if let silo = AudioSiloID.decode(bookID) {
+      if isCommunityURL {
+        struct CommunityCoverBody: Encodable {
+          let url: String
+        }
+        let request = NetworkRequest<Data>(
+          path: "/api/v1/admin/libraries/\(silo.libraryID)/cover/community",
+          method: .put,
+          body: CommunityCoverBody(url: urlString),
+          query: ["path": silo.relPath],
+          timeout: 30
+        )
+        _ = try await networkService.send(request)
+        _ = cacheLock.withLock { audioSiloBooks.removeValue(forKey: bookID) }
+        return
+      }
+
+      let (data, response) = try await URLSession.shared.data(from: url)
+      let mime = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type") ?? "image/jpeg"
+      try await updateCover(bookID: bookID, imageData: data, mimeType: mime)
+      return
+    }
+
+    struct CoverURLBody: Encodable {
+      let url: String
+    }
+    let request = NetworkRequest<Data>(
+      path: "/api/items/\(bookID)/cover",
+      method: .post,
+      body: CoverURLBody(url: urlString),
+      timeout: 30
+    )
+    _ = try await networkService.send(request)
+  }
+
   public func searchMetadata(
     title: String,
     author: String? = nil,
-    provider: String = "audible"
+    provider: String = "audible",
+    bookID: String? = nil
   ) async throws -> [BookMetadataSearchResult] {
     guard let networkService = audiobookshelf.networkService else {
       throw Audiobookshelf.AudiobookshelfError.networkError(
         "Network service not configured. Please login first."
+      )
+    }
+
+    if let bookID, let silo = AudioSiloID.decode(bookID) {
+      return try await searchAudioSiloMetadata(
+        networkService: networkService,
+        libraryID: silo.libraryID,
+        relPath: silo.relPath,
+        query: title
       )
     }
 
@@ -405,5 +508,113 @@ public final class BooksService: @unchecked Sendable {
 
     let response = try await networkService.send(request)
     return response.value
+  }
+
+  private func searchAudioSiloMetadata(
+    networkService: NetworkService,
+    libraryID: Int64,
+    relPath: String,
+    query: String
+  ) async throws -> [BookMetadataSearchResult] {
+    struct PersonRef: Decodable {
+      let name: String
+    }
+
+    struct SeriesRef: Decodable {
+      let name: String
+      let position: String?
+    }
+
+    struct Recording: Decodable {
+      let id: String
+      let narrators: [PersonRef]?
+      let releaseDate: String?
+      let publisher: String?
+      let asins: [String]?
+      let isbns: [String]?
+      let coverURL: String?
+      let series: [SeriesRef]?
+
+      enum CodingKeys: String, CodingKey {
+        case id, narrators, publisher, asins, isbns, series
+        case releaseDate = "release_date"
+        case coverURL = "cover_url"
+      }
+    }
+
+    struct Candidate: Decodable {
+      let title: String
+      let subtitle: String?
+      let authors: [PersonRef]?
+      let language: String?
+      let firstPublished: String?
+      let description: String?
+      let series: [SeriesRef]?
+      let coverURL: String?
+      let recordings: [Recording]?
+      let recordingID: String?
+      let defaultRecordingID: String?
+
+      enum CodingKeys: String, CodingKey {
+        case title, subtitle, authors, language, description, series, recordings
+        case firstPublished = "first_published"
+        case coverURL = "cover_url"
+        case recordingID = "recording_id"
+        case defaultRecordingID = "default_recording_id"
+      }
+    }
+
+    struct MatchResponse: Decodable {
+      let candidates: [Candidate]
+    }
+
+    var params: [String: String] = ["path": relPath]
+    let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+    if !trimmed.isEmpty {
+      params["q"] = trimmed
+    }
+
+    let request = NetworkRequest<MatchResponse>(
+      path: "/api/v1/admin/libraries/\(libraryID)/book/match",
+      method: .get,
+      query: params,
+      timeout: 30
+    )
+
+    let response = try await networkService.send(request)
+    return response.value.candidates.map { candidate in
+      let preferredID = candidate.defaultRecordingID ?? candidate.recordingID
+      let recording = candidate.recordings?.first(where: { $0.id == preferredID })
+        ?? candidate.recordings?.first
+
+      let authorText = candidate.authors?
+        .map(\.name)
+        .filter { !$0.isEmpty }
+        .joined(separator: ", ")
+
+      let narratorText = recording?.narrators?
+        .map(\.name)
+        .filter { !$0.isEmpty }
+        .joined(separator: ", ")
+
+      let seriesList = (recording?.series?.isEmpty == false ? recording?.series : candidate.series)?
+        .map { BookMetadataSearchResult.SeriesItem(series: $0.name, sequence: $0.position) }
+
+      return BookMetadataSearchResult(
+        title: candidate.title,
+        subtitle: candidate.subtitle,
+        author: authorText?.isEmpty == true ? nil : authorText,
+        narrator: narratorText?.isEmpty == true ? nil : narratorText,
+        publisher: recording?.publisher,
+        publishedYear: recording?.releaseDate ?? candidate.firstPublished,
+        description: candidate.description,
+        genres: nil,
+        isbn: recording?.isbns?.first,
+        asin: recording?.asins?.first,
+        language: candidate.language,
+        cover: recording?.coverURL ?? candidate.coverURL,
+        series: seriesList
+      )
+    }
   }
 }

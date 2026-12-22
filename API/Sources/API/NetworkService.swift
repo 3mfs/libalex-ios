@@ -46,6 +46,7 @@ struct NetworkRequest<T: Decodable> {
   let path: String
   let method: HTTPMethod
   let body: (any Encodable)?
+  let rawBody: Data?
   let query: [String: String]?
   let headers: [String: String]?
   let timeout: TimeInterval?
@@ -55,6 +56,7 @@ struct NetworkRequest<T: Decodable> {
     path: String,
     method: HTTPMethod = .get,
     body: (any Encodable)? = nil,
+    rawBody: Data? = nil,
     query: [String: String]? = nil,
     headers: [String: String]? = nil,
     timeout: TimeInterval? = nil,
@@ -63,6 +65,7 @@ struct NetworkRequest<T: Decodable> {
     self.path = path
     self.method = method
     self.body = body
+    self.rawBody = rawBody
     self.query = query
     self.headers = headers
     self.timeout = timeout
@@ -358,7 +361,9 @@ final class NetworkService: @unchecked Sendable {
       urlRequest.timeoutInterval = 10
     }
 
-    if let body = request.body {
+    if let rawBody = request.rawBody {
+      urlRequest.httpBody = rawBody
+    } else if let body = request.body {
       urlRequest.httpBody = try JSONEncoder().encode(body)
     }
 

@@ -322,4 +322,27 @@ public final class LibrariesService: ObservableObject {
     return personalized
   }
 
+  public func scan(libraryID: String? = nil) async throws {
+    guard let networkService = audiobookshelf.networkService else {
+      throw Audiobookshelf.AudiobookshelfError.networkError(
+        "Network service not configured. Please login first."
+      )
+    }
+    guard let targetID = libraryID ?? current?.id else {
+      throw Audiobookshelf.AudiobookshelfError.networkError("No library selected")
+    }
+
+    let path =
+      audiobookshelf.authentication.server?.kind == .audioSilo
+      ? "/api/v1/admin/libraries/\(targetID)/scan"
+      : "/api/libraries/\(targetID)/scan"
+
+    let request = NetworkRequest<Data>(
+      path: path,
+      method: .post,
+      timeout: 30
+    )
+    _ = try await networkService.send(request)
+  }
+
 }
