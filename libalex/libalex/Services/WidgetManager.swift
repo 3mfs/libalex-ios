@@ -1,5 +1,7 @@
 import Combine
 import Models
+import Nuke
+import UIKit
 import WidgetKit
 
 final class WidgetManager {
@@ -63,12 +65,43 @@ final class WidgetManager {
       chapterTitles: chapters?.chapters.map(\.title) ?? []
     )
     update()
+    cacheCoverForWidget()
     watchConnectivity.sendPlaybackRate(player.rate)
   }
 
   func clear() {
     cancellables.removeAll()
     watchConnectivity.sendPlaybackRate(nil)
+  }
+
+  private func cacheCoverForWidget() {
+    guard let coverURL else { return }
+    let bookID = id
+    let sharedDefaults = UserDefaults.appGroup
+    if sharedDefaults.string(forKey: "playbackCoverBookID") == bookID,
+      sharedDefaults.data(forKey: "playbackCoverData") != nil
+    {
+      return
+    }
+
+    Task {
+      var request = ImageRequest(url: coverURL)
+      request.thumbnail = ImageRequest.ThumbnailOptions(
+        size: CGSize(width: 360, height: 360),
+        unit: .pixels,
+        contentMode: .aspectFill
+      )
+      guard let image = try? await ImagePipeline.shared.image(for: request),
+        let jpegData = image.jpegData(compressionQuality: 0.85)
+      else {
+        return
+      }
+      sharedDefaults.set(jpegData, forKey: "playbackCoverData")
+      sharedDefaults.set(bookID, forKey: "playbackCoverBookID")
+      for kind in ["AudioBoothWidget", "AudioBoothLockscreenCircular", "AudioBoothLockscreenBook"] {
+        WidgetCenter.shared.reloadTimelines(ofKind: kind)
+      }
+    }
   }
 
   func update() {

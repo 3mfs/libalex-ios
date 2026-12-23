@@ -57,8 +57,15 @@ struct AudioBoothWidgetProvider: TimelineProvider {
       .flatMap { try? JSONDecoder().decode(PlaybackState.self, from: $0) }
 
     var coverImage: UIImage?
-    if family == .systemSmall || family == .systemMedium, let coverURL = playbackState?.coverURL {
-      coverImage = await loadCover(from: coverURL, pixelSize: 360)
+    if family == .systemSmall || family == .systemMedium, let playbackState {
+      if sharedDefaults.string(forKey: "playbackCoverBookID") == playbackState.bookID,
+        let data = sharedDefaults.data(forKey: "playbackCoverData"),
+        let cached = UIImage(data: data)
+      {
+        coverImage = cached
+      } else if let coverURL = playbackState.coverURL {
+        coverImage = await loadCover(from: coverURL, pixelSize: 360)
+      }
     }
 
     let (recentBooks, recentBookImages) = await fetchRecentBooks(loadImages: family == .systemLarge)

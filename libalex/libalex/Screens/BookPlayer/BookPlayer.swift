@@ -67,6 +67,8 @@ struct BookPlayer: View {
           .transition(.move(edge: .top).combined(with: .opacity))
         }
       }
+      .environment(\.colorScheme, .dark)
+      .toolbarColorScheme(.dark, for: .navigationBar)
       .animation(.easeInOut, value: model.isLocked)
       .animation(.easeInOut, value: model.positionSyncMessage)
       .orientationLock(supportedOrientations)
@@ -187,7 +189,6 @@ struct BookPlayer: View {
       }
       .navigationDestinations()
     }
-    .preferredColorScheme(.dark)
     .sheet(
       isPresented: Binding(
         get: { model.chapters?.isPresented ?? false },
