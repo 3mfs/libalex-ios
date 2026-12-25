@@ -14,35 +14,7 @@ public final class PlaylistsService {
     limit: Int? = nil,
     page: Int? = nil
   ) async throws -> Page<Playlist> {
-    guard let networkService = audiobookshelf.networkService else {
-      throw Audiobookshelf.AudiobookshelfError.networkError(
-        "Network service not configured. Please login first."
-      )
-    }
-
-    guard let library = audiobookshelf.libraries.current else {
-      throw Audiobookshelf.AudiobookshelfError.networkError(
-        "No library selected. Please select a library first."
-      )
-    }
-
-    var query: [String: String] = [:]
-
-    if let limit {
-      query["limit"] = String(limit)
-    }
-    if let page {
-      query["page"] = String(page)
-    }
-
-    let request = NetworkRequest<Page<Playlist>>(
-      path: "/api/libraries/\(library.id)/playlists",
-      method: .get,
-      query: query
-    )
-
-    let response = try await networkService.send(request)
-    return response.value
+    Page(results: [], total: 0, page: page ?? 0)
   }
 
   public func fetch(id: String) async throws -> Playlist {

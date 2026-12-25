@@ -18,6 +18,22 @@ public struct Series: Codable, Sendable {
     case series
   }
 
+  public init(
+    id: String,
+    name: String,
+    nameIgnorePrefix: String? = nil,
+    addedAt: Date? = nil,
+    totalDuration: Double? = nil,
+    books: [Book]
+  ) {
+    self.id = id
+    self.name = name
+    self.nameIgnorePrefix = nameIgnorePrefix
+    self.addedAt = addedAt
+    self.totalDuration = totalDuration
+    self.books = books
+  }
+
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
 

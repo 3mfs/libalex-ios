@@ -114,9 +114,7 @@ struct AudioBoothWidgetProvider: TimelineProvider {
       for (key, value) in server.customHeaders {
         urlRequest.setValue(value, forHTTPHeaderField: key)
       }
-      if server.kind == .audioSilo {
-        urlRequest.setValue(server.token.bearer, forHTTPHeaderField: "Authorization")
-      }
+      urlRequest.setValue(server.token.bearer, forHTTPHeaderField: "Authorization")
     }
 
     var request = ImageRequest(urlRequest: urlRequest)

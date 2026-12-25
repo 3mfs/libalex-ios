@@ -120,53 +120,24 @@ public final class LibrariesService: ObservableObject {
 
     let activeServerID = audiobookshelf.authentication.server?.id
     let targetServerID = serverID ?? activeServerID ?? ""
-    let targetServer = serverID.flatMap { audiobookshelf.authentication.servers[$0] } ?? audiobookshelf.authentication.server
 
-    if targetServer?.kind == .audioSilo {
-      let request = NetworkRequest<AudioSiloLibrariesResponse>(
-        path: "/api/v1/libraries",
-        method: .get
-      )
-      do {
-        let response = try await networkService.send(request)
-        let fetched = response.value.libraries
-          .filter { $0.kind == "books" }
-          .sorted { $0.sortOrder < $1.sortOrder }
-          .map {
-            Library(
-              id: String($0.id),
-              name: $0.name,
-              mediaType: .book,
-              serverID: targetServerID
-            )
-          }
-        if serverID == nil || serverID == activeServerID {
-          libraries = fetched
-        }
-        return fetched
-      } catch {
-        throw Audiobookshelf.AudiobookshelfError.networkError(
-          "Failed to fetch libraries: \(error.localizedDescription)"
-        )
-      }
-    }
-
-    struct Response: Codable {
-      let libraries: [Library]
-    }
-
-    let request = NetworkRequest<Response>(
-      path: "/api/libraries",
+    let request = NetworkRequest<AudioSiloLibrariesResponse>(
+      path: "/api/v1/libraries",
       method: .get
     )
-
     do {
       let response = try await networkService.send(request)
-      let fetched = response.value.libraries.map { library in
-        var stamped = library
-        stamped.serverID = targetServerID
-        return stamped
-      }
+      let fetched = response.value.libraries
+        .filter { $0.kind == "books" }
+        .sorted { $0.sortOrder < $1.sortOrder }
+        .map {
+          Library(
+            id: String($0.id),
+            name: $0.name,
+            mediaType: .book,
+            serverID: targetServerID
+          )
+        }
       if serverID == nil || serverID == activeServerID {
         libraries = fetched
       }
@@ -198,33 +169,7 @@ public final class LibrariesService: ObservableObject {
       )
     }
 
-    if audiobookshelf.authentication.server?.kind == .audioSilo {
-      return try await fetchAudioSiloPersonalized(networkService: networkService, library: library)
-    }
-
-    let request = NetworkRequest<[Personalized.Section]>(
-      path: "/api/libraries/\(library.id)/personalized",
-      method: .get,
-      timeout: 30
-    )
-
-    do {
-      let response = try await networkService.send(request)
-
-      let personalized = Personalized(libraryID: library.id, sections: response.value)
-
-      let encoder = JSONEncoder()
-      if let data = try? encoder.encode(personalized) {
-        let key = Keys.personalized(libraryID: personalized.libraryID)
-        audiobookshelf.authentication.server?.storage.set(data, forKey: key)
-      }
-
-      return personalized
-    } catch {
-      throw Audiobookshelf.AudiobookshelfError.networkError(
-        "Failed to fetch personalized sections: \(error.localizedDescription)"
-      )
-    }
+    return try await fetchAudioSiloPersonalized(networkService: networkService, library: library)
   }
 
   public func fetchRecentEpisodes(
@@ -232,39 +177,7 @@ public final class LibrariesService: ObservableObject {
     limit: Int = 50,
     page: Int = 0
   ) async throws -> [RecentEpisode] {
-    guard let networkService = audiobookshelf.networkService else {
-      throw Audiobookshelf.AudiobookshelfError.networkError(
-        "Network service not configured. Please login first."
-      )
-    }
-
-    guard let libraryID = libraryID ?? audiobookshelf.libraries.current?.id else {
-      throw Audiobookshelf.AudiobookshelfError.networkError(
-        "No library selected. Please select a library first."
-      )
-    }
-
-    struct Response: Decodable {
-      let episodes: [RecentEpisode]
-    }
-
-    let request = NetworkRequest<Response>(
-      path: "/api/libraries/\(libraryID)/recent-episodes",
-      method: .get,
-      query: [
-        "limit": "\(limit)",
-        "page": "\(page)",
-      ]
-    )
-
-    do {
-      let response = try await networkService.send(request)
-      return response.value.episodes
-    } catch {
-      throw Audiobookshelf.AudiobookshelfError.networkError(
-        "Failed to fetch recent episodes: \(error.localizedDescription)"
-      )
-    }
+    []
   }
 
   private func fetchAudioSiloPersonalized(
@@ -332,13 +245,8 @@ public final class LibrariesService: ObservableObject {
       throw Audiobookshelf.AudiobookshelfError.networkError("No library selected")
     }
 
-    let path =
-      audiobookshelf.authentication.server?.kind == .audioSilo
-      ? "/api/v1/admin/libraries/\(targetID)/scan"
-      : "/api/libraries/\(targetID)/scan"
-
     let request = NetworkRequest<Data>(
-      path: path,
+      path: "/api/v1/admin/libraries/\(targetID)/scan",
       method: .post,
       timeout: 30
     )

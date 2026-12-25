@@ -109,18 +109,14 @@ struct BookDetailsView: View {
             }
           }
 
-          if Audiobookshelf.shared.authentication.server?.permissions?.download == true
-            || Audiobookshelf.shared.authentication.server?.kind == .audioSilo
-          {
-            Button(action: { model.onDownloadTapped() }) {
-              switch model.downloadState {
-              case .downloading:
-                Label("Cancel", systemImage: "stop.circle")
-              case .downloaded:
-                Label("Remove Download", systemImage: "trash")
-              case .notDownloaded:
-                Label("Download", systemImage: "arrow.down.circle")
-              }
+          Button(action: { model.onDownloadTapped() }) {
+            switch model.downloadState {
+            case .downloading:
+              Label("Cancel", systemImage: "stop.circle")
+            case .downloaded:
+              Label("Remove Download", systemImage: "trash")
+            case .notDownloaded:
+              Label("Download", systemImage: "arrow.down.circle")
             }
           }
 

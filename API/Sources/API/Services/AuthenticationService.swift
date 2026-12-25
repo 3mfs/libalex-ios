@@ -86,83 +86,13 @@ public final class AuthenticationService: ObservableObject {
       throw Audiobookshelf.AudiobookshelfError.invalidURL
     }
 
-    if serverKind == .audioSilo {
-      return try await loginWithAudioSilo(
-        baseURL: baseURL,
-        username: username,
-        password: password,
-        customHeaders: customHeaders,
-        existingServerID: existingServerID
-      )
-    }
-
-    let loginService = NetworkService(baseURL: baseURL)
-
-    struct LoginRequest: Codable {
-      let username: String
-      let password: String
-    }
-
-    let loginRequest = LoginRequest(username: username, password: password)
-    var headers = customHeaders
-    headers["x-return-tokens"] = "true"
-
-    AppLogger.authentication.info(
-      "Attempting password login to: \(baseURL.absoluteString)/login (customHeaders: \(customHeaders.count))"
-    )
-
-    let request = NetworkRequest<Authorize>(
-      path: "/login",
-      method: .post,
-      body: loginRequest,
-      headers: headers
-    )
-
-    let response: NetworkResponse<Authorize>
-    do {
-      response = try await loginService.send(request)
-    } catch let error as NetworkError {
-      if serverKind == nil,
-        case .httpError(let statusCode, _) = error,
-        statusCode == 404 || statusCode == 405,
-        (try? await NetworkDiscoveryService().fetchAudioSiloServerInfo(
-          serverURL: baseURL,
-          headers: customHeaders
-        )) != nil
-      {
-        AppLogger.authentication.info("Detected AudioSilo server at \(baseURL.absoluteString); using AudioSilo login")
-        return try await loginWithAudioSilo(
-          baseURL: baseURL,
-          username: username,
-          password: password,
-          customHeaders: customHeaders,
-          existingServerID: existingServerID
-        )
-      }
-      AppLogger.authentication.error(
-        "Password login failed for \(baseURL.absoluteString): \(String(describing: error)) (\(error.localizedDescription))"
-      )
-      throw error
-    } catch {
-      AppLogger.authentication.error(
-        "Password login failed for \(baseURL.absoluteString): \(String(describing: error)) (\(error.localizedDescription))"
-      )
-      throw error
-    }
-    guard let authToken = response.value.user.credentials else {
-      throw Audiobookshelf.AudiobookshelfError.loginFailed("No token received from server")
-    }
-
-    let connectionID = try upsertConnection(
-      serverURL: baseURL,
-      token: authToken,
+    return try await loginWithAudioSilo(
+      baseURL: baseURL,
+      username: username,
+      password: password,
       customHeaders: customHeaders,
-      existingServerID: existingServerID,
-      username: response.value.user.username ?? username,
-      kind: .audiobookshelf
+      existingServerID: existingServerID
     )
-    servers[connectionID]?.update(with: response.value)
-    return connectionID
   }
 
   private func loginWithAudioSilo(
@@ -312,7 +242,7 @@ public final class AuthenticationService: ObservableObject {
     server = newServer
     ImagePipeline.shared = .audioBooth(
       customHeaders: newServer.customHeaders,
-      authorizationHeader: newServer.kind == .audioSilo ? newServer.token.bearer : nil
+      authorizationHeader: newServer.token.bearer
     )
   }
 
@@ -360,13 +290,8 @@ public final class AuthenticationService: ObservableObject {
       return headers
     }
 
-    if server.kind == .audioSilo {
-      let request = NetworkRequest<AudioSiloLibrariesResponse>(path: "/api/v1/libraries", method: .get)
-      _ = try await routeService.send(request)
-    } else {
-      let request = NetworkRequest<Authorize>(path: "/api/authorize", method: .post, body: nil)
-      _ = try await routeService.send(request)
-    }
+    let request = NetworkRequest<AudioSiloLibrariesResponse>(path: "/api/v1/libraries", method: .get)
+    _ = try await routeService.send(request)
   }
 
   public func updateRoutes(_ serverID: String, routes: [URL]) {
@@ -396,7 +321,7 @@ public final class AuthenticationService: ObservableObject {
     if self.server?.id == serverID {
       ImagePipeline.shared = .audioBooth(
         customHeaders: customHeaders,
-        authorizationHeader: server.kind == .audioSilo ? server.token.bearer : nil
+        authorizationHeader: server.token.bearer
       )
     }
 
@@ -552,7 +477,7 @@ public final class AuthenticationService: ObservableObject {
   }
 
   public func logout(serverID: String) {
-    if let targetServer = servers[serverID], targetServer.kind == .audioSilo {
+    if let targetServer = servers[serverID] {
       let logoutService = NetworkService(server: targetServer)
       Task {
         _ = try? await logoutService.send(NetworkRequest<Data>(path: "/api/v1/auth/logout", method: .post))
@@ -633,68 +558,51 @@ public final class AuthenticationService: ObservableObject {
   }
 
   public func fetchListeningStats() async throws -> ListeningStats {
-    if let server, server.kind == .audioSilo {
-      struct AudioSiloStatsEnvelope: Decodable {
-        struct Stats: Decodable {
-          struct Totals: Decodable { let listened: Double }
-          struct Day: Decodable { let date: String; let listened: Double }
-          let totals: Totals
-          let days: [Day]
-        }
-        let stats: Stats
-      }
-
-      let activeURL = server.activeURL
-      let statsService = NetworkService(baseURL: activeURL) {
-        let credentials = try? await server.freshToken
-        var headers = await server.customHeaders
-        if let credentials {
-          headers["Authorization"] = credentials.bearer
-        }
-        return headers
-      }
-      let request = NetworkRequest<AudioSiloStatsEnvelope>(
-        path: "/api/v1/me/stats",
-        method: .get,
-        query: ["range": "all"]
-      )
-      guard let response = try? await statsService.send(request).value else {
-        return ListeningStats()
-      }
-      var daysDict: [String: Double] = [:]
-      for day in response.stats.days {
-        daysDict[day.date] = day.listened
-      }
-      let formatter = DateFormatter()
-      formatter.dateFormat = "yyyy-MM-dd"
-      let todayKey = formatter.string(from: Date())
-      return ListeningStats(
-        totalTime: response.stats.totals.listened,
-        days: daysDict,
-        today: daysDict[todayKey] ?? 0
-      )
-    }
-
-    guard let networkService = audiobookshelf.networkService else {
+    guard let server else {
       throw Audiobookshelf.AudiobookshelfError.networkError(
         "Network service not configured. Please login first."
       )
     }
 
-    let request = NetworkRequest<ListeningStats>(
-      path: "/api/me/listening-stats",
-      method: .get,
-      timeout: 30
-    )
-
-    do {
-      let response = try await networkService.send(request)
-      return response.value
-    } catch {
-      throw Audiobookshelf.AudiobookshelfError.networkError(
-        "Failed to fetch listening stats: \(error.localizedDescription)"
-      )
+    struct AudioSiloStatsEnvelope: Decodable {
+      struct Stats: Decodable {
+        struct Totals: Decodable { let listened: Double }
+        struct Day: Decodable { let date: String; let listened: Double }
+        let totals: Totals
+        let days: [Day]
+      }
+      let stats: Stats
     }
+
+    let activeURL = server.activeURL
+    let statsService = NetworkService(baseURL: activeURL) {
+      let credentials = try? await server.freshToken
+      var headers = await server.customHeaders
+      if let credentials {
+        headers["Authorization"] = credentials.bearer
+      }
+      return headers
+    }
+    let request = NetworkRequest<AudioSiloStatsEnvelope>(
+      path: "/api/v1/me/stats",
+      method: .get,
+      query: ["range": "1y"]
+    )
+    guard let response = try? await statsService.send(request).value else {
+      return ListeningStats()
+    }
+    var daysDict: [String: Double] = [:]
+    for day in response.stats.days {
+      daysDict[day.date] = day.listened
+    }
+    let formatter = DateFormatter()
+    formatter.dateFormat = "yyyy-MM-dd"
+    let todayKey = formatter.string(from: Date())
+    return ListeningStats(
+      totalTime: response.stats.totals.listened,
+      days: daysDict,
+      today: daysDict[todayKey] ?? 0
+    )
   }
 
   public func fetchYearStats(year: Int) async throws -> YearStats {

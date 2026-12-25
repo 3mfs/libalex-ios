@@ -481,12 +481,8 @@ final class BookDetailsViewModel: BookDetailsView.Model {
   private func updateActions() {
     var updatedActions: BookDetailsView.Model.Actions = []
 
-    if authenticationService.server?.kind == .audioSilo {
-      updatedActions.insert(.editMetadata)
-    } else if authenticationService.server?.permissions?.update == true {
-      updatedActions.insert(.addToCollection)
-      updatedActions.insert(.editMetadata)
-    }
+    updatedActions.insert(.addToCollection)
+    updatedActions.insert(.editMetadata)
 
     if let bookmarks, !bookmarks.bookmarks.isEmpty {
       updatedActions.insert(.viewBookmarks)

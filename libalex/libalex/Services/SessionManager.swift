@@ -293,52 +293,9 @@ extension SessionManager {
         }
       }
 
-      do {
-        if !AudioSiloID.isAudioSilo(session.libraryItemID) {
-          try await audiobookshelf.sessions.close(session.id)
-          AppLogger.session.info(
-            "Successfully closed remote session: \(session.id)"
-          )
-        }
-        UserDefaults.standard.removeObject(forKey: sessionIDKey)
-        UserDefaults.standard.removeObject(forKey: retryCountKey)
-        cancelScheduledSessionClose()
-      } catch {
-        AppLogger.session.error("Failed to close remote session: \(error)")
-
-        if isDownloaded {
-          AppLogger.session.info(
-            "Book is downloaded, clearing session to allow local session creation"
-          )
-          current = nil
-          UserDefaults.standard.removeObject(forKey: sessionIDKey)
-          UserDefaults.standard.removeObject(forKey: retryCountKey)
-          cancelScheduledSessionClose()
-          return
-        }
-
-        let retryCount = UserDefaults.standard.integer(forKey: retryCountKey)
-        guard let backoffDelay = calculateBackoffDelay(retryCount: retryCount) else {
-          AppLogger.session.warning(
-            "Maximum retry attempts reached. Giving up on closing session \(session.id). Session will auto-expire on server after 24h."
-          )
-          current = nil
-          UserDefaults.standard.removeObject(forKey: sessionIDKey)
-          UserDefaults.standard.removeObject(forKey: retryCountKey)
-          cancelScheduledSessionClose()
-          return
-        }
-
-        let newRetryCount = retryCount + 1
-        UserDefaults.standard.set(newRetryCount, forKey: retryCountKey)
-
-        AppLogger.session.info(
-          "Rescheduling session close with backoff delay: \(backoffDelay)s (retry: \(newRetryCount))"
-        )
-
-        scheduleSessionClose(customDelay: backoffDelay)
-        throw error
-      }
+      UserDefaults.standard.removeObject(forKey: sessionIDKey)
+      UserDefaults.standard.removeObject(forKey: retryCountKey)
+      cancelScheduledSessionClose()
       current = nil
     } else {
       current = nil
@@ -361,7 +318,7 @@ extension SessionManager {
 }
 
 extension SessionManager {
-  func syncProgress(currentTime: TimeInterval) async throws {
+  func syncProgress(currentTime: TimeInterval, force: Bool = false) async throws {
     guard let session = current else {
       throw SessionError.noActiveSession
     }
@@ -374,7 +331,7 @@ extension SessionManager {
     session.updatedAt = min(now, endOfSessionDay)
     try session.save()
 
-    guard session.pendingListeningTime >= 20, now.timeIntervalSince(lastSyncAt) >= 10 else {
+    guard force || (session.pendingListeningTime >= 20 && now.timeIntervalSince(lastSyncAt) >= 10) else {
       return
     }
 
@@ -389,34 +346,22 @@ extension SessionManager {
 
   private func uploadRemoteProgress(_ session: PlaybackSession) async throws {
     let timeListening = session.pendingListeningTime
-    if AudioSiloID.isAudioSilo(session.libraryItemID) {
-      try await audiobookshelf.progress.update(
-        bookID: session.libraryItemID,
-        currentTime: session.currentTime,
-        duration: session.duration
-      )
-    } else {
-      try await audiobookshelf.sessions.sync(
-        session.id,
-        timeListened: timeListening,
-        currentTime: session.currentTime
-      )
-    }
+    try await audiobookshelf.progress.update(
+      bookID: session.libraryItemID,
+      currentTime: session.currentTime,
+      duration: session.duration
+    )
     session.timeListening += timeListening
     session.pendingListeningTime -= timeListening
     try session.save()
   }
 
   private func uploadLocalSession(_ session: PlaybackSession) async throws {
-    if AudioSiloID.isAudioSilo(session.libraryItemID) {
-      try await audiobookshelf.progress.update(
-        bookID: session.libraryItemID,
-        currentTime: session.currentTime,
-        duration: session.duration
-      )
-    } else {
-      try await audiobookshelf.sessions.syncLocalSession(SessionSync(session))
-    }
+    try await audiobookshelf.progress.update(
+      bookID: session.libraryItemID,
+      currentTime: session.currentTime,
+      duration: session.duration
+    )
     session.timeListening += session.pendingListeningTime
     session.pendingListeningTime = 0
     try session.save()

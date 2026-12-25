@@ -22,6 +22,36 @@ public struct AuthorDetails: Codable, Sendable {
     public let id: String
     public let name: String
     public let items: [Book]
+
+    public init(id: String, name: String, items: [Book]) {
+      self.id = id
+      self.name = name
+      self.items = items
+    }
+  }
+
+  public init(
+    id: String,
+    asin: String? = nil,
+    name: String,
+    description: String? = nil,
+    imagePath: String? = nil,
+    libraryID: String,
+    addedAt: Date = Date(),
+    updatedAt: Date = Date(),
+    series: [SeriesWithItems] = [],
+    libraryItems: [Book] = []
+  ) {
+    self.id = id
+    self.asin = asin
+    self.name = name
+    self.description = description
+    self.imagePath = imagePath
+    self.libraryID = libraryID
+    self.addedAt = addedAt
+    self.updatedAt = updatedAt
+    self.series = series
+    self.libraryItems = libraryItems
   }
 
   private enum CodingKeys: String, CodingKey {

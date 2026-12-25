@@ -33,45 +33,12 @@ public final class BooksService: @unchecked Sendable {
       )
     }
 
-    if await audiobookshelf.authentication.server?.kind == .audioSilo {
-      return try await fetchAudioSiloBooks(
-        networkService: networkService,
-        libraryID: library,
-        limit: limit ?? 200,
-        page: page ?? 0
-      )
-    }
-
-    var query: [String: String] = ["minified": "1"]
-
-    if let limit {
-      query["limit"] = String(limit)
-    }
-    if let page {
-      query["page"] = String(page)
-    }
-    if let sortBy {
-      query["sort"] = sortBy.rawValue
-    }
-    if !ascending {
-      query["desc"] = "1"
-    }
-    if collapseSeries {
-      query["collapseseries"] = "1"
-    }
-    if let filter {
-      query["filter"] = filter
-    }
-
-    let request = NetworkRequest<Page<Book>>(
-      path: "/api/libraries/\(library)/items",
-      method: .get,
-      query: query,
-      timeout: 30
+    return try await fetchAudioSiloBooks(
+      networkService: networkService,
+      libraryID: library,
+      limit: limit ?? 200,
+      page: page ?? 0
     )
-
-    let response = try await networkService.send(request)
-    return response.value
   }
 
   public func fetch(id: String) async throws -> Book {
@@ -81,29 +48,16 @@ public final class BooksService: @unchecked Sendable {
       )
     }
 
-    if let silo = AudioSiloID.decode(id) {
-      return try await fetchAudioSiloBook(
-        networkService: networkService,
-        bookID: id,
-        libraryID: silo.libraryID,
-        relPath: silo.relPath
-      )
+    guard let silo = AudioSiloID.decode(id) else {
+      throw Audiobookshelf.AudiobookshelfError.networkError("Invalid AudioSilo book ID")
     }
 
-    let query: [String: String] = ["expanded": "1"]
-
-    let request = NetworkRequest<Book>(
-      path: "/api/items/\(id)",
-      method: .get,
-      query: query
+    return try await fetchAudioSiloBook(
+      networkService: networkService,
+      bookID: id,
+      libraryID: silo.libraryID,
+      relPath: silo.relPath
     )
-
-    do {
-      let response = try await networkService.send(request)
-      return response.value
-    } catch {
-      throw error
-    }
   }
 
   private func fetchAudioSiloBooks(
@@ -186,7 +140,7 @@ public final class BooksService: @unchecked Sendable {
     return mapAudioSiloBook(fallback, bookID: bookID, chaptersResponse: chaptersResponse)
   }
 
-  private func mapAudioSiloBook(
+  func mapAudioSiloBook(
     _ remote: AudioSiloBook,
     bookID: String,
     chaptersResponse: AudioSiloChaptersResponse?
@@ -310,7 +264,7 @@ public final class BooksService: @unchecked Sendable {
     return hash
   }
 
-  private static func parseISO8601(_ value: String?) -> Date? {
+  static func parseISO8601(_ value: String?) -> Date? {
     guard let value, !value.isEmpty else { return nil }
     let formatter = ISO8601DateFormatter()
     formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
@@ -328,53 +282,41 @@ public final class BooksService: @unchecked Sendable {
       )
     }
 
-    if let silo = AudioSiloID.decode(bookID) {
-      var setFields: [String: String] = [:]
-      if let v = update.title { setFields["title"] = v }
-      if let v = update.subtitle { setFields["subtitle"] = v }
-      if let authors = update.authors { setFields["author"] = authors.map(\.name).joined(separator: ", ") }
-      if let narrators = update.narrators { setFields["narrator"] = narrators.joined(separator: ", ") }
-      if let firstSeries = update.series?.first {
-        setFields["series"] = firstSeries.name
-        if let seq = firstSeries.sequence { setFields["series_index"] = seq }
-      }
-      if let genres = update.genres { setFields["genres"] = genres.joined(separator: ", ") }
-      if let v = update.publisher { setFields["publisher"] = v }
-      if let v = update.publishedYear { setFields["published"] = v }
-      if let v = update.language { setFields["language"] = v }
-      if let v = update.isbn { setFields["isbn"] = v }
-      if let v = update.asin { setFields["asin"] = v }
-      if let v = update.description { setFields["description"] = v }
-
-      struct AudioSiloEditBody: Encodable {
-        let set: [String: String]
-        let source = "edited"
-      }
-
-      let request = NetworkRequest<Data>(
-        path: "/api/v1/admin/libraries/\(silo.libraryID)/book",
-        method: .patch,
-        body: AudioSiloEditBody(set: setFields),
-        query: ["path": silo.relPath],
-        timeout: 30
-      )
-      _ = try await networkService.send(request)
-      _ = cacheLock.withLock { audioSiloBooks.removeValue(forKey: bookID) }
-      return
+    guard let silo = AudioSiloID.decode(bookID) else {
+      throw Audiobookshelf.AudiobookshelfError.networkError("Invalid AudioSilo book ID")
     }
 
-    struct MediaUpdateBody: Encodable {
-      let metadata: BookMetadataUpdate
+    var setFields: [String: String] = [:]
+    if let v = update.title { setFields["title"] = v }
+    if let v = update.subtitle { setFields["subtitle"] = v }
+    if let authors = update.authors { setFields["author"] = authors.map(\.name).joined(separator: ", ") }
+    if let narrators = update.narrators { setFields["narrator"] = narrators.joined(separator: ", ") }
+    if let firstSeries = update.series?.first {
+      setFields["series"] = firstSeries.name
+      if let seq = firstSeries.sequence { setFields["series_index"] = seq }
+    }
+    if let genres = update.genres { setFields["genres"] = genres.joined(separator: ", ") }
+    if let v = update.publisher { setFields["publisher"] = v }
+    if let v = update.publishedYear { setFields["published"] = v }
+    if let v = update.language { setFields["language"] = v }
+    if let v = update.isbn { setFields["isbn"] = v }
+    if let v = update.asin { setFields["asin"] = v }
+    if let v = update.description { setFields["description"] = v }
+
+    struct AudioSiloEditBody: Encodable {
+      let set: [String: String]
+      let source = "edited"
     }
 
     let request = NetworkRequest<Data>(
-      path: "/api/items/\(bookID)/media",
+      path: "/api/v1/admin/libraries/\(silo.libraryID)/book",
       method: .patch,
-      body: MediaUpdateBody(metadata: update),
+      body: AudioSiloEditBody(set: setFields),
+      query: ["path": silo.relPath],
       timeout: 30
     )
-
     _ = try await networkService.send(request)
+    _ = cacheLock.withLock { audioSiloBooks.removeValue(forKey: bookID) }
   }
 
   public func updateCover(
@@ -388,37 +330,20 @@ public final class BooksService: @unchecked Sendable {
       )
     }
 
-    if let silo = AudioSiloID.decode(bookID) {
-      let request = NetworkRequest<Data>(
-        path: "/api/v1/admin/libraries/\(silo.libraryID)/cover",
-        method: .put,
-        rawBody: imageData,
-        query: ["path": silo.relPath],
-        headers: ["Content-Type": mimeType],
-        timeout: 30
-      )
-      _ = try await networkService.send(request)
-      _ = cacheLock.withLock { audioSiloBooks.removeValue(forKey: bookID) }
-      return
+    guard let silo = AudioSiloID.decode(bookID) else {
+      throw Audiobookshelf.AudiobookshelfError.networkError("Invalid AudioSilo book ID")
     }
 
-    let boundary = "Boundary-\(UUID().uuidString)"
-    let ext = mimeType == "image/png" ? "png" : "jpg"
-    var body = Data()
-    body.append(Data("--\(boundary)\r\n".utf8))
-    body.append(Data("Content-Disposition: form-data; name=\"cover\"; filename=\"cover.\(ext)\"\r\n".utf8))
-    body.append(Data("Content-Type: \(mimeType)\r\n\r\n".utf8))
-    body.append(imageData)
-    body.append(Data("\r\n--\(boundary)--\r\n".utf8))
-
     let request = NetworkRequest<Data>(
-      path: "/api/items/\(bookID)/cover",
-      method: .post,
-      rawBody: body,
-      headers: ["Content-Type": "multipart/form-data; boundary=\(boundary)"],
+      path: "/api/v1/admin/libraries/\(silo.libraryID)/cover",
+      method: .put,
+      rawBody: imageData,
+      query: ["path": silo.relPath],
+      headers: ["Content-Type": mimeType],
       timeout: 30
     )
     _ = try await networkService.send(request)
+    _ = cacheLock.withLock { audioSiloBooks.removeValue(forKey: bookID) }
   }
 
   public func updateCover(
@@ -435,39 +360,29 @@ public final class BooksService: @unchecked Sendable {
       throw Audiobookshelf.AudiobookshelfError.networkError("Cover URL must be an http(s) URL.")
     }
 
-    if let silo = AudioSiloID.decode(bookID) {
-      if isCommunityURL {
-        struct CommunityCoverBody: Encodable {
-          let url: String
-        }
-        let request = NetworkRequest<Data>(
-          path: "/api/v1/admin/libraries/\(silo.libraryID)/cover/community",
-          method: .put,
-          body: CommunityCoverBody(url: urlString),
-          query: ["path": silo.relPath],
-          timeout: 30
-        )
-        _ = try await networkService.send(request)
-        _ = cacheLock.withLock { audioSiloBooks.removeValue(forKey: bookID) }
-        return
-      }
+    guard let silo = AudioSiloID.decode(bookID) else {
+      throw Audiobookshelf.AudiobookshelfError.networkError("Invalid AudioSilo book ID")
+    }
 
-      let (data, response) = try await URLSession.shared.data(from: url)
-      let mime = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type") ?? "image/jpeg"
-      try await updateCover(bookID: bookID, imageData: data, mimeType: mime)
+    if isCommunityURL {
+      struct CommunityCoverBody: Encodable {
+        let url: String
+      }
+      let request = NetworkRequest<Data>(
+        path: "/api/v1/admin/libraries/\(silo.libraryID)/cover/community",
+        method: .put,
+        body: CommunityCoverBody(url: urlString),
+        query: ["path": silo.relPath],
+        timeout: 30
+      )
+      _ = try await networkService.send(request)
+      _ = cacheLock.withLock { audioSiloBooks.removeValue(forKey: bookID) }
       return
     }
 
-    struct CoverURLBody: Encodable {
-      let url: String
-    }
-    let request = NetworkRequest<Data>(
-      path: "/api/items/\(bookID)/cover",
-      method: .post,
-      body: CoverURLBody(url: urlString),
-      timeout: 30
-    )
-    _ = try await networkService.send(request)
+    let (data, response) = try await URLSession.shared.data(from: url)
+    let mime = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type") ?? "image/jpeg"
+    try await updateCover(bookID: bookID, imageData: data, mimeType: mime)
   }
 
   public func searchMetadata(
@@ -482,32 +397,16 @@ public final class BooksService: @unchecked Sendable {
       )
     }
 
-    if let bookID, let silo = AudioSiloID.decode(bookID) {
-      return try await searchAudioSiloMetadata(
-        networkService: networkService,
-        libraryID: silo.libraryID,
-        relPath: silo.relPath,
-        query: title
-      )
+    guard let bookID, let silo = AudioSiloID.decode(bookID) else {
+      return []
     }
 
-    var query: [String: String] = [
-      "title": title,
-      "provider": provider,
-    ]
-    if let author, !author.isEmpty {
-      query["author"] = author
-    }
-
-    let request = NetworkRequest<[BookMetadataSearchResult]>(
-      path: "/api/search/books",
-      method: .get,
-      query: query,
-      timeout: 30
+    return try await searchAudioSiloMetadata(
+      networkService: networkService,
+      libraryID: silo.libraryID,
+      relPath: silo.relPath,
+      query: title
     )
-
-    let response = try await networkService.send(request)
-    return response.value
   }
 
   private func searchAudioSiloMetadata(

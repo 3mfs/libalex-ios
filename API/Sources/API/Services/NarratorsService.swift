@@ -8,28 +8,24 @@ public final class NarratorsService {
   }
 
   public func fetch() async throws -> [Narrator] {
-    guard let networkService = audiobookshelf.networkService else {
-      throw Audiobookshelf.AudiobookshelfError.networkError(
-        "Network service not configured. Please login first."
-      )
-    }
-
     guard let library = await audiobookshelf.libraries.current else {
       throw Audiobookshelf.AudiobookshelfError.networkError(
         "No library selected. Please select a library first."
       )
     }
 
-    struct Response: Codable {
-      let narrators: [Narrator]
+    let page = try await audiobookshelf.books.fetch(limit: 500, page: 0, libraryID: library.id)
+    var counts: [String: Int] = [:]
+    for book in page.results {
+      for narrator in book.media.metadata.narrators ?? [] {
+        let trimmed = narrator.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { continue }
+        counts[trimmed, default: 0] += 1
+      }
     }
 
-    let request = NetworkRequest<Response>(
-      path: "/api/libraries/\(library.id)/narrators",
-      method: .get
-    )
-
-    let response = try await networkService.send(request)
-    return response.value.narrators
+    return counts.keys.sorted().map { name in
+      Narrator(id: name, name: name, numBooks: counts[name])
+    }
   }
 }

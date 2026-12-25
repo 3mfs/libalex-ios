@@ -158,7 +158,9 @@ extension MediaProgress {
       finishedAt = remoteFinishedAt
     }
 
-    if remoteLastUpdate > lastUpdate {
+    if (currentTime == 0 && lastUpdate.timeIntervalSince1970 == 0 && (remoteCurrentTime > 0 || apiProgress.isFinished))
+      || remoteLastUpdate > lastUpdate
+    {
       if remoteCurrentTime != currentTime {
         PlaybackHistory.record(
           itemID: bookID,
@@ -243,7 +245,9 @@ extension MediaProgress {
       let newProgress = MediaProgress(
         bookID: bookID,
         id: nil,
-        duration: duration
+        lastPlayedAt: Date(timeIntervalSince1970: 0),
+        duration: duration,
+        lastUpdate: Date(timeIntervalSince1970: 0)
       )
       try newProgress.save()
       return newProgress
@@ -331,10 +335,18 @@ extension MediaProgress {
 
   @MainActor
   public static func syncFromAPI(userData: User, currentPlayingBookID: String? = nil) throws {
+    try syncFromAPI(mediaProgress: userData.mediaProgress, currentPlayingBookID: currentPlayingBookID)
+  }
+
+  @MainActor
+  public static func syncFromAPI(
+    mediaProgress remoteList: [User.MediaProgress],
+    currentPlayingBookID: String? = nil
+  ) throws {
     let context = ModelContextProvider.shared.context
 
     let allLocalProgress = try MediaProgress.fetchAll()
-    let remoteBookIDs = Set(userData.mediaProgress.map { $0.episodeId ?? $0.libraryItemId })
+    let remoteBookIDs = Set(remoteList.map { $0.episodeId ?? $0.libraryItemId })
     let pendingSessionBookIDs = Set(
       (try? PlaybackSession.fetchUnsynced())?.map { $0.episodeID ?? $0.libraryItemID } ?? []
     )
@@ -343,7 +355,7 @@ extension MediaProgress {
       uniquingKeysWith: { first, _ in first }
     )
 
-    for apiProgress in userData.mediaProgress {
+    for apiProgress in remoteList {
       let bookID = apiProgress.episodeId ?? apiProgress.libraryItemId
 
       let item: MediaProgress

@@ -36,4 +36,22 @@ public struct Collection: Codable, Sendable, CollectionLike {
     let createdAtMs = try container.decode(Int64.self, forKey: .createdAt)
     createdAt = Date(timeIntervalSince1970: Double(createdAtMs) / 1000.0)
   }
+
+  public init(
+    id: String,
+    name: String,
+    libraryID: String,
+    description: String?,
+    books: [Book],
+    lastUpdate: Date,
+    createdAt: Date
+  ) {
+    self.id = id
+    self.name = name
+    self.libraryID = libraryID
+    self.description = description
+    self.books = books
+    self.lastUpdate = lastUpdate
+    self.createdAt = createdAt
+  }
 }

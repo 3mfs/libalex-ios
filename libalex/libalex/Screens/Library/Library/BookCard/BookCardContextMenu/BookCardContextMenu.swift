@@ -24,24 +24,20 @@ struct BookCardContextMenu: View {
           }
         }
 
-        if audiobookshelf.authentication.server?.permissions?.download == true
-          || audiobookshelf.authentication.server?.kind == .audioSilo
-        {
-          switch model.downloadState {
-          case .notDownloaded:
-            Button(action: model.onDownloadTapped) {
-              Label("Download", systemImage: "arrow.down.circle")
-            }
-          case .downloading:
-            Button(action: model.onCancelDownloadTapped) {
-              Label("Cancel Download", systemImage: "stop.circle")
-            }
-          case .downloaded:
-            Button(role: .destructive, action: model.onRemoveDownloadTapped) {
-              Label("Remove Download", systemImage: "trash")
-            }
-            .tint(.red)
+        switch model.downloadState {
+        case .notDownloaded:
+          Button(action: model.onDownloadTapped) {
+            Label("Download", systemImage: "arrow.down.circle")
           }
+        case .downloading:
+          Button(action: model.onCancelDownloadTapped) {
+            Label("Cancel Download", systemImage: "stop.circle")
+          }
+        case .downloaded:
+          Button(role: .destructive, action: model.onRemoveDownloadTapped) {
+            Label("Remove Download", systemImage: "trash")
+          }
+          .tint(.red)
         }
       }
 

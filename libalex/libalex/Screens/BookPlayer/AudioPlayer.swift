@@ -297,7 +297,7 @@ private extension AudioPlayer {
   func makeItem(at index: Int) -> AVPlayerItem? {
     guard index < tracks.count, let url = url(for: tracks[index]) else { return nil }
     var headers = Audiobookshelf.shared.authentication.server?.customHeaders ?? [:]
-    if let server = Audiobookshelf.shared.authentication.server, server.kind == .audioSilo {
+    if let server = Audiobookshelf.shared.authentication.server {
       headers["Authorization"] = server.token.bearer
     }
     return AVPlayerItem(

@@ -69,6 +69,12 @@
       "version": {
         "version": "4.8.4",
       },
+    }, {
+      "kind": "remote",
+      "repository": "https://github.com/3mfs/lucide-plus-swift.git",
+      "version": {
+        "branch": "main",
+      },
     },
   ],
   "files": [
@@ -314,6 +320,10 @@
           "package": "google-cast-ios-sdk",
           "product-name": "GoogleCastDynamic",
           "build-phase": { "build-phase": "frameworks", "platforms": [ "ios" ], "code-sign-on-copy": true },
+        }, {
+          "package": "lucide-plus-swift",
+          "product-name": "LucidePlus",
+          "build-phase": { "build-phase": "frameworks" },
         }, {
           "package": "purchases-ios-spm",
           "product-name": "RevenueCat",

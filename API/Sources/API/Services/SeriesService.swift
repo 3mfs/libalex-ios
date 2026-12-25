@@ -36,41 +36,51 @@ public final class SeriesService {
     ascending: Bool = true,
     filter: String? = nil
   ) async throws -> Page<Series> {
-    guard let networkService = audiobookshelf.networkService else {
-      throw Audiobookshelf.AudiobookshelfError.networkError(
-        "Network service not configured. Please login first."
-      )
-    }
-
     guard let library = await audiobookshelf.libraries.current else {
       throw Audiobookshelf.AudiobookshelfError.networkError(
         "No library selected. Please select a library first."
       )
     }
 
-    var queryParams: [String: String] = [:]
-    queryParams["limit"] = String(limit)
-
-    if let page {
-      queryParams["page"] = String(page)
-    }
-    if let sortBy {
-      queryParams["sort"] = sortBy.rawValue
-    }
-    if !ascending {
-      queryParams["desc"] = "1"
-    }
-    if let filter {
-      queryParams["filter"] = filter
+    let booksPage = try await audiobookshelf.books.fetch(limit: 500, page: 0, libraryID: library.id)
+    var seriesMap: [String: [Book]] = [:]
+    for book in booksPage.results {
+      for s in book.series ?? [] {
+        let name = s.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { continue }
+        seriesMap[name, default: []].append(book)
+      }
     }
 
-    let request = NetworkRequest<Page<Series>>(
-      path: "/api/libraries/\(library.id)/series",
-      method: .get,
-      query: queryParams
-    )
+    var allSeries = seriesMap.map { name, books in
+      let sortedBooks = books.sorted {
+        (Double($0.series?.first?.sequence ?? "") ?? .greatestFiniteMagnitude)
+          < (Double($1.series?.first?.sequence ?? "") ?? .greatestFiniteMagnitude)
+      }
+      let totalDuration = sortedBooks.reduce(0) { $0 + $1.duration }
+      return Series(
+        id: name,
+        name: name,
+        totalDuration: totalDuration,
+        books: sortedBooks
+      )
+    }
 
-    let response = try await networkService.send(request)
-    return response.value
+    switch sortBy {
+    case .numBooks:
+      allSeries.sort { ascending ? $0.books.count < $1.books.count : $0.books.count > $1.books.count }
+    case .totalDuration:
+      allSeries.sort { ascending ? ($0.totalDuration ?? 0) < ($1.totalDuration ?? 0) : ($0.totalDuration ?? 0) > ($1.totalDuration ?? 0) }
+    case .random:
+      allSeries.shuffle()
+    default:
+      allSeries.sort { ascending ? $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending : $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedDescending }
+    }
+
+    let pageIndex = page ?? 0
+    let start = pageIndex * limit
+    let end = min(allSeries.count, start + limit)
+    let slice = start < allSeries.count ? Array(allSeries[start..<end]) : []
+    return Page(results: slice, total: allSeries.count, page: pageIndex)
   }
 }

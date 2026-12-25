@@ -19,26 +19,18 @@ public final class BookmarksService {
       let time: Int
     }
 
-    if let silo = AudioSiloID.decode(bookID) {
-      let request = NetworkRequest<AudioSiloBookmarkDTO>(
-        path: "/api/v1/libraries/\(silo.libraryID)/bookmarks",
-        method: .post,
-        body: CreateRequest(title: title, time: time),
-        query: ["path": silo.relPath]
-      )
-      let response = try await networkService.send(request)
-      return response.value.toUserBookmark()
+    guard let silo = AudioSiloID.decode(bookID) else {
+      throw Audiobookshelf.AudiobookshelfError.networkError("Invalid AudioSilo book ID")
     }
 
-    let requestBody = CreateRequest(title: title, time: time)
-    let request = NetworkRequest<User.Bookmark>(
-      path: "/api/me/item/\(bookID)/bookmark",
+    let request = NetworkRequest<AudioSiloBookmarkDTO>(
+      path: "/api/v1/libraries/\(silo.libraryID)/bookmarks",
       method: .post,
-      body: requestBody
+      body: CreateRequest(title: title, time: time),
+      query: ["path": silo.relPath]
     )
-
     let response = try await networkService.send(request)
-    return response.value
+    return response.value.toUserBookmark()
   }
 
   public func delete(bookID: String, time: Int) async throws {
@@ -48,21 +40,13 @@ public final class BookmarksService {
       )
     }
 
-    if let silo = AudioSiloID.decode(bookID) {
-      let request = NetworkRequest<Data>(
-        path: "/api/v1/libraries/\(silo.libraryID)/bookmarks",
-        method: .delete,
-        query: ["path": silo.relPath, "time": String(time)]
-      )
-      _ = try await networkService.send(request)
-      return
-    }
+    guard let silo = AudioSiloID.decode(bookID) else { return }
 
     let request = NetworkRequest<Data>(
-      path: "/api/me/item/\(bookID)/bookmark/\(time)",
-      method: .delete
+      path: "/api/v1/libraries/\(silo.libraryID)/bookmarks",
+      method: .delete,
+      query: ["path": silo.relPath, "time": String(time)]
     )
-
     _ = try await networkService.send(request)
   }
 
@@ -73,35 +57,26 @@ public final class BookmarksService {
       )
     }
 
-    if let silo = AudioSiloID.decode(bookmark.bookID) {
-      struct UpdateRequest: Codable {
-        let time: Int
-        let title: String
-      }
-      let request = NetworkRequest<AudioSiloBookmarkDTO>(
-        path: "/api/v1/libraries/\(silo.libraryID)/bookmarks",
-        method: .patch,
-        body: UpdateRequest(time: Int(bookmark.time), title: bookmark.title),
-        query: ["path": silo.relPath]
-      )
-      let response = try await networkService.send(request)
-      return response.value.toUserBookmark()
+    guard let silo = AudioSiloID.decode(bookmark.bookID) else {
+      throw Audiobookshelf.AudiobookshelfError.networkError("Invalid AudioSilo book ID")
     }
 
-    let request = NetworkRequest<User.Bookmark>(
-      path: "/api/me/item/\(bookmark.bookID)/bookmark",
+    struct UpdateRequest: Codable {
+      let time: Int
+      let title: String
+    }
+    let request = NetworkRequest<AudioSiloBookmarkDTO>(
+      path: "/api/v1/libraries/\(silo.libraryID)/bookmarks",
       method: .patch,
-      body: bookmark
+      body: UpdateRequest(time: Int(bookmark.time), title: bookmark.title),
+      query: ["path": silo.relPath]
     )
-
     let response = try await networkService.send(request)
-    return response.value
+    return response.value.toUserBookmark()
   }
 
   public func fetchAudioSiloBookmarks() async throws -> [User.Bookmark] {
-    guard let server = await audiobookshelf.authentication.server,
-      server.kind == .audioSilo
-    else { return [] }
+    guard let server = await audiobookshelf.authentication.server else { return [] }
 
     let activeURL = await server.activeURL
     let sidecarService = NetworkService(baseURL: activeURL) {

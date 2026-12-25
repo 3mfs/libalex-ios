@@ -98,62 +98,6 @@ public final class FilterDataService {
   }
 
   private func performFetch(library: Library) async throws -> FilterData {
-    guard let networkService = audiobookshelf.networkService else {
-      throw Audiobookshelf.AudiobookshelfError.networkError(
-        "Network service not configured. Please login first."
-      )
-    }
-
-    if audiobookshelf.authentication.server?.kind == .audioSilo {
-      return FilterData()
-    }
-
-    struct Response: Codable {
-      let filterdata: FilterData
-    }
-
-    let request = NetworkRequest<Response>(
-      path: "/api/libraries/\(library.id)",
-      method: .get,
-      query: ["include": "filterdata"],
-      timeout: 30
-    )
-
-    do {
-      let response = try await networkService.send(request)
-      try Task.checkCancellation()
-
-      cachedData = (library.id, response.value.filterdata)
-      cachedLookups = nil
-
-      let encoder = JSONEncoder()
-      if let data = try? encoder.encode(response.value.filterdata) {
-        let key = Self.storageKey(libraryID: library.id)
-        audiobookshelf.authentication.server?.storage.set(data, forKey: key)
-      }
-
-      return response.value.filterdata
-    } catch is CancellationError {
-      throw CancellationError()
-    } catch {
-      AppLogger.libraries.error("FilterData decoding error: \(error)")
-      if let decodingError = error as? DecodingError {
-        switch decodingError {
-        case .keyNotFound(let key, let context):
-          AppLogger.libraries.error("Missing key: \(key.stringValue) at path: \(context.codingPath)")
-        case .typeMismatch(let type, let context):
-          AppLogger.libraries.error("Type mismatch for type: \(type) at path: \(context.codingPath)")
-        case .valueNotFound(let type, let context):
-          AppLogger.libraries.error("Value not found for type: \(type) at path: \(context.codingPath)")
-        case .dataCorrupted(let context):
-          AppLogger.libraries.error("Data corrupted at path: \(context.codingPath)")
-        @unknown default:
-          AppLogger.libraries.error("Unknown decoding error")
-        }
-      }
-      throw Audiobookshelf.AudiobookshelfError.networkError(
-        "Failed to fetch filter data: \(error.localizedDescription)"
-      )
-    }
+    FilterData()
   }
 }

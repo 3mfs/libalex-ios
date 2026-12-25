@@ -111,16 +111,7 @@ struct EditBookMetadataSheet: View {
         }
 
         Section("Lookup") {
-          if AudioSiloID.decode(model.bookID) == nil {
-            Picker("Provider", selection: $model.provider) {
-              Text("Audible").tag("audible")
-              Text("Google Books").tag("google")
-              Text("Open Library").tag("openlibrary")
-              Text("iTunes").tag("itunes")
-            }
-          } else {
-            LabeledContent("Source", value: "AudioSilo Metadata")
-          }
+          LabeledContent("Source", value: "AudioSilo Metadata")
 
           Button {
             Task { await model.searchMetadata() }

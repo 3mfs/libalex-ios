@@ -465,11 +465,24 @@ final class BookPlayerModel: BookPlayer.Model {
       return
     }
 
-    guard let context = pendingPositionSyncOffer() else { return }
+    guard UserPreferences.shared.positionSyncOffers else { return }
 
+    let bookID = id
     positionSyncCheck = Task { [weak self] in
       defer { self?.positionSyncCheck = nil }
-      await self?.verifyPositionSyncOffer(context)
+      if let remoteReading = try? await Audiobookshelf.shared.progress.fetchReadingProgress(bookID: bookID),
+        let self
+      {
+        if self.mediaProgress.ebookProgress != remoteReading.progression {
+          self.mediaProgress.ebookProgress = remoteReading.progression
+          if !remoteReading.cfi.isEmpty {
+            self.mediaProgress.ebookLocation = remoteReading.cfi
+          }
+          try? self.mediaProgress.save()
+        }
+      }
+      guard let self, let context = self.pendingPositionSyncOffer() else { return }
+      await self.verifyPositionSyncOffer(context)
     }
   }
 
@@ -681,12 +694,12 @@ extension BookPlayerModel {
     }
   }
 
-  private func syncSessionProgress() {
+  private func syncSessionProgress(force: Bool = false) {
     guard sessionManager.current != nil, chapters?.isShuffled != true else { return }
 
     Task {
       do {
-        try await sessionManager.syncProgress(currentTime: mediaProgress.currentTime)
+        try await sessionManager.syncProgress(currentTime: mediaProgress.currentTime, force: force)
       } catch {
         AppLogger.player.error("Failed to sync session progress: \(error)")
       }
@@ -1226,7 +1239,7 @@ extension BookPlayerModel {
       self.mediaProgress.currentTime = globalTime
     }
 
-    if abs(globalTime - lastSyncedTime) >= 10 {
+    if abs(globalTime - lastSyncedTime) >= 5 {
       lastSyncedTime = globalTime
       self.updateMediaProgress()
       self.checkAutoDownloadAfterListening()
@@ -1455,7 +1468,7 @@ extension BookPlayerModel {
         let timeListened = now.timeIntervalSince(lastPlaybackAt)
         sessionManager.current?.pendingListeningTime += timeListened
         mediaProgress.lastPlayedAt = Date()
-        syncSessionProgress()
+        syncSessionProgress(force: true)
       }
       lastPlaybackAt = nil
 
