@@ -110,7 +110,7 @@ final class UserPreferences: ObservableObject {
   var coverColorProgressBar: Bool = true
 
   @AppStorage("playerBackgroundStyle")
-  var playerBackgroundStyle: PlayerBackgroundStyle = .solid
+  var playerBackgroundStyle: PlayerBackgroundStyle = .gradient
 
   @AppStorage("showSystemVolumeSlider")
   var showSystemVolumeSlider: Bool = false
@@ -201,6 +201,9 @@ final class UserPreferences: ObservableObject {
 
   @AppStorage("autoTimerMode")
   var autoTimerMode: AutoTimerMode = .off
+
+  @AppStorage("widgetSleepTimerInterval")
+  var widgetSleepTimerInterval: AutoTimerMode = .duration(1800)
 
   @AppStorage("autoTimerWindowStart")
   var autoTimerWindowStart: Int = 22 * 60

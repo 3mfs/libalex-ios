@@ -3,6 +3,8 @@ import SwiftUI
 
 struct ChaptersContent: View {
   @Environment(\.appTheme) var theme
+  @Environment(\.bookArtPalette) private var artPalette
+  @Environment(\.colorScheme) private var colorScheme
   @ObservedObject var model: Model
 
   var body: some View {
@@ -32,8 +34,7 @@ struct ChaptersContent: View {
       }
     }
     .padding()
-    .background(theme.colors.background.card)
-    .cornerRadius(8)
+    .bookPaneCard(variant: .secondary)
   }
 
   private func chapterIcon(for status: Chapter.Status) -> String {
@@ -47,7 +48,7 @@ struct ChaptersContent: View {
   private func chapterColor(for status: Chapter.Status) -> Color {
     switch status {
     case .completed: .secondary
-    case .current: .accentColor
+    case .current: artPalette?.accent(for: colorScheme) ?? .accentColor
     case .remaining: .primary
     }
   }

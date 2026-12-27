@@ -6,6 +6,7 @@ struct ContentView: View {
   @StateObject private var playerManager = PlayerManager.shared
   @ObservedObject private var libraries = Audiobookshelf.shared.libraries
   @ObservedObject private var preferences = UserPreferences.shared
+  private let chromeTheme = TabBarChromeTheme.shared
 
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.scenePhase) private var scenePhase
@@ -185,6 +186,7 @@ struct ContentView: View {
     }
     .tabBarMinimizeBehavior(.onScrollDown)
     .tabViewSearchActivation(.searchTabSelection)
+    .toolbarColorScheme(chromeTheme.isDarkBackdrop ? .dark : nil, for: .tabBar)
     .tabViewBottomAccessory {
       Group {
         if let currentPlayer = playerManager.current {
@@ -203,7 +205,8 @@ struct ContentView: View {
           .padding()
         }
       }
-      .colorScheme(colorScheme)
+      .colorScheme(chromeTheme.isDarkBackdrop ? .dark : colorScheme)
+      .animation(.easeInOut(duration: 0.2), value: chromeTheme.isDarkBackdrop)
     }
   }
 

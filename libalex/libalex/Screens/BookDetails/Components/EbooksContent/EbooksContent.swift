@@ -3,6 +3,8 @@ import SwiftUI
 
 struct EbooksContent: View {
   @Environment(\.appTheme) var theme
+  @Environment(\.bookArtPalette) private var artPalette
+  @Environment(\.colorScheme) private var colorScheme
   @ObservedObject var model: Model
 
   var body: some View {
@@ -11,7 +13,7 @@ struct EbooksContent: View {
         Button(action: { model.onEbookTapped(ebook) }) {
           HStack {
             Image(systemName: "book.closed.fill")
-              .foregroundColor(Color.accentColor)
+              .foregroundStyle(artPalette?.accent(for: colorScheme) ?? .accentColor)
 
             VStack(alignment: .leading, spacing: 4) {
               Text(ebook.filename)
@@ -39,6 +41,7 @@ struct EbooksContent: View {
           }
           .padding(.vertical, 8)
         }
+        .buttonStyle(.plain)
         .contextMenu {
           if let shareItem = ebook.shareItem {
             ShareLink(item: shareItem, preview: SharePreview(ebook.filename)) {
@@ -49,8 +52,7 @@ struct EbooksContent: View {
       }
     }
     .padding()
-    .background(theme.colors.background.card)
-    .cornerRadius(8)
+    .bookPaneCard(variant: .secondary)
     .fullScreenCover(item: $model.ebookReader) { readerModel in
       NavigationStack {
         EbookReaderView(model: readerModel)

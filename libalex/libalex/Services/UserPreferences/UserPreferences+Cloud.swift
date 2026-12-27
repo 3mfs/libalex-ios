@@ -50,6 +50,7 @@ extension UserPreferences {
     "iCloudSyncEnabled",
     "accentColor",
     "autoTimerMode",
+    "widgetSleepTimerInterval",
     "autoTimerWindowStart",
     "autoTimerWindowEnd",
     "autoTimerTrigger",

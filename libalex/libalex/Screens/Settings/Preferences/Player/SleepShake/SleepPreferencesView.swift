@@ -103,6 +103,23 @@ struct SleepPreferencesView: View {
           .listRowBackground(theme.colors.background.card)
         }
 
+        Picker(selection: $preferences.widgetSleepTimerInterval) {
+          ForEach(durationOptions, id: \.self) { seconds in
+            Text(durationLabel(seconds)).tag(AutoTimerMode.duration(seconds))
+          }
+          ForEach(chapterOptions, id: \.self) { count in
+            Text(chapterLabel(count)).tag(AutoTimerMode.chapters(count))
+          }
+        } label: {
+          PreferenceRow(
+            systemImage: "moon.zzz",
+            tint: .indigo,
+            title: "Preferred Widget Interval",
+            subtitle: "Timer started from the widget"
+          )
+        }
+        .listRowBackground(theme.colors.background.card)
+
         VStack(alignment: .leading, spacing: 12) {
           Text("Playback Pause Behavior")
             .font(.subheadline)

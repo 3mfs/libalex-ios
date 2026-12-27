@@ -19,26 +19,49 @@ struct Chip: View {
   }
 
   var body: some View {
-    HStack(spacing: spacing) {
-      if let icon {
-        Image(systemName: icon)
-          .accessibilityHidden(true)
-          .font(iconFont)
-      }
+    if #available(iOS 26.0, *) {
+      HStack(spacing: spacing) {
+        if let icon {
+          Image(systemName: icon)
+            .accessibilityHidden(true)
+            .font(iconFont)
+            .foregroundStyle(color)
+        }
 
-      Text(title)
-        .font(textFont)
-        .fontWeight(.medium)
+        Text(title)
+          .font(textFont)
+          .fontWeight(.medium)
+          .foregroundStyle(.primary)
+          .lineLimit(1)
+          .truncationMode(.tail)
+      }
+      .padding(.horizontal, horizontalPadding)
+      .padding(.vertical, verticalPadding)
+      .glassEffect(.regular.interactive(), in: .capsule)
+    } else {
+      HStack(spacing: spacing) {
+        if let icon {
+          Image(systemName: icon)
+            .accessibilityHidden(true)
+            .font(iconFont)
+        }
+
+        Text(title)
+          .font(textFont)
+          .fontWeight(.medium)
+          .lineLimit(1)
+          .truncationMode(.tail)
+      }
+      .foregroundColor(color)
+      .padding(.horizontal, horizontalPadding)
+      .padding(.vertical, verticalPadding)
+      .background(color.opacity(0.1))
+      .clipShape(.capsule)
+      .overlay(
+        Capsule()
+          .stroke(color.opacity(0.3), lineWidth: 1)
+      )
     }
-    .foregroundColor(color)
-    .padding(.horizontal, horizontalPadding)
-    .padding(.vertical, verticalPadding)
-    .background(color.opacity(0.1))
-    .clipShape(.capsule)
-    .overlay(
-      Capsule()
-        .stroke(color.opacity(0.3), lineWidth: 1)
-    )
   }
 
   private var spacing: CGFloat {

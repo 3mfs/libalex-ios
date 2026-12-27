@@ -3,6 +3,7 @@ import SwiftUI
 struct BookPlayerControlBar: View {
   @ObservedObject var model: BookPlayer.Model
   @ObservedObject private var preferences = UserPreferences.shared
+  @Environment(\.bookArtPalette) private var artPalette
 
   var body: some View {
     let bar = HStack(alignment: .bottom, spacing: 0) {
@@ -10,7 +11,7 @@ struct BookPlayerControlBar: View {
         controlButton(for: control)
       }
     }
-    .foregroundColor(.white.opacity(0.7))
+    .foregroundColor(.white.opacity(0.82))
     .lineLimit(1)
 
     return Group {
@@ -21,7 +22,7 @@ struct BookPlayerControlBar: View {
       }
     }
     .padding(.vertical, 12)
-    .buttonStyle(.borderless)
+    .buttonStyle(.plain)
     .opacity(model.isLocked ? 0 : 1)
   }
 
@@ -43,7 +44,7 @@ struct BookPlayerControlBar: View {
         return true
       }()
       BookPlayer.ControlButton(control: control) { model.timer.isPresented = true }
-        .foregroundStyle(isActive ? Color.accentColor : Color.white.opacity(0.7))
+        .foregroundStyle(isActive ? (artPalette?.darkAccent ?? model.progressTint ?? .white) : Color.white.opacity(0.82))
 
     case .bookmarks:
       if model.bookmarks != nil {

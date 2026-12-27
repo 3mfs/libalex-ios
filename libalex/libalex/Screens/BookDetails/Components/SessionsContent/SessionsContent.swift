@@ -3,7 +3,13 @@ import SwiftUI
 
 struct SessionsContent: View {
   @Environment(\.appTheme) var theme
+  @Environment(\.bookArtPalette) private var artPalette
+  @Environment(\.colorScheme) private var colorScheme
   @ObservedObject var model: Model
+
+  private var accentColor: Color {
+    artPalette?.accent(for: colorScheme) ?? .accentColor
+  }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -46,13 +52,13 @@ struct SessionsContent: View {
           }
         }
         .buttonStyle(.bordered)
+        .tint(accentColor)
         .disabled(model.isLoadingMore)
         .padding(.top, 16)
       }
     }
     .padding()
-    .background(theme.colors.background.card)
-    .cornerRadius(8)
+    .bookPaneCard(variant: .secondary)
   }
 
   private func sessionRow(_ session: Session, showDate: Bool, isLast: Bool) -> some View {
@@ -62,17 +68,17 @@ struct SessionsContent: View {
           Text(session.dayNumber)
             .font(.title2)
             .fontWeight(.bold)
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(accentColor)
 
           Text(session.monthAbbreviation)
             .font(.caption)
             .fontWeight(.medium)
-            .foregroundStyle(Color.accentColor)
+            .foregroundStyle(accentColor)
 
           if let year = session.year {
             Text(year)
               .font(.caption2)
-              .foregroundStyle(Color.accentColor.opacity(0.8))
+              .foregroundStyle(accentColor.opacity(0.8))
           }
         }
         .frame(width: 44)
@@ -83,12 +89,12 @@ struct SessionsContent: View {
 
       VStack(spacing: 0) {
         Circle()
-          .fill(Color.accentColor)
+          .fill(accentColor)
           .frame(width: 12, height: 12)
 
         if !isLast {
           Rectangle()
-            .fill(Color.accentColor)
+            .fill(accentColor)
             .frame(width: 2)
             .frame(maxHeight: .infinity)
         }
@@ -102,7 +108,7 @@ struct SessionsContent: View {
 
         HStack {
           ProgressView(value: session.progress)
-            .tint(.accentColor)
+            .tint(accentColor)
 
           Text(verbatim: session.progressText)
             .font(.caption)
@@ -115,10 +121,10 @@ struct SessionsContent: View {
         .font(.subheadline)
         .fontWeight(.medium)
         .monospacedDigit()
-        .foregroundStyle(Color.accentColor)
+        .foregroundStyle(accentColor)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(Color.accentColor.opacity(0.15))
+        .background(accentColor.opacity(0.15))
         .clipShape(.capsule)
     }
   }

@@ -11,12 +11,21 @@ final class WidgetManager {
   private let coverURL: URL?
   private let watchConnectivity = WatchConnectivityManager.shared
 
+  private enum TimerMode: Equatable {
+    case none
+    case duration
+    case chapters(Int)
+  }
+
   private weak var player: AudioPlayer?
   private var chapters: ChapterPickerSheet.Model?
   private var mediaProgress: MediaProgress?
   private var playbackProgress: PlaybackProgressView.Model?
+  private weak var timer: TimerPickerSheet.Model?
   private var cancellables = Set<AnyCancellable>()
   private var lastSyncedTime: TimeInterval = 0
+  private var lastSyncedTimerMode: TimerMode = .none
+  private var lastSyncedTimerEndTime: TimeInterval?
 
   init(
     id: String,
@@ -34,12 +43,14 @@ final class WidgetManager {
     player: AudioPlayer,
     chapters: ChapterPickerSheet.Model?,
     mediaProgress: MediaProgress,
-    playbackProgress: PlaybackProgressView.Model
+    playbackProgress: PlaybackProgressView.Model,
+    timer: TimerPickerSheet.Model
   ) {
     self.player = player
     self.chapters = chapters
     self.mediaProgress = mediaProgress
     self.playbackProgress = playbackProgress
+    self.timer = timer
     self.lastSyncedTime = mediaProgress.currentTime
 
     player.events
@@ -54,6 +65,7 @@ final class WidgetManager {
 
     observeProgressChanges()
     observeChapterChanges()
+    observeTimerChanges()
 
     watchConnectivity.sendCurrentBook(
       id: id,
@@ -108,6 +120,10 @@ final class WidgetManager {
     guard let mediaProgress else { return }
 
     let isPlaying = player?.isPlaying ?? false
+    let now = Date()
+    let sleepTimerSnapshot = currentSleepTimerSnapshot(isPlaying: isPlaying, now: now)
+    lastSyncedTimerMode = sleepTimerSnapshot.mode
+    lastSyncedTimerEndTime = sleepTimerSnapshot.endDate?.timeIntervalSince1970
 
     let state = PlaybackState(
       bookID: id,
@@ -117,7 +133,10 @@ final class WidgetManager {
       currentTime: mediaProgress.currentTime,
       duration: mediaProgress.duration,
       isPlaying: isPlaying,
-      playbackSpeed: player?.rate ?? 1.0
+      playbackSpeed: player?.rate ?? 1.0,
+      sleepTimerEndDate: sleepTimerSnapshot.endDate,
+      sleepTimerRemaining: sleepTimerSnapshot.remaining,
+      sleepTimerChapters: sleepTimerSnapshot.chapters
     )
 
     if let data = try? JSONEncoder().encode(state) {
@@ -172,6 +191,63 @@ final class WidgetManager {
         self.update()
         self.observeChapterChanges()
       }
+    }
+  }
+
+  private func observeTimerChanges() {
+    guard let timer else { return }
+
+    withObservationTracking {
+      _ = timer.current
+    } onChange: { [weak self] in
+      guard let self else { return }
+      RunLoop.main.perform {
+        self.handleTimerChange()
+        self.observeTimerChanges()
+      }
+    }
+  }
+
+  private func handleTimerChange() {
+    let isPlaying = player?.isPlaying ?? false
+    let snapshot = currentSleepTimerSnapshot(isPlaying: isPlaying, now: Date())
+    let newEndTime = snapshot.endDate?.timeIntervalSince1970
+
+    let modeChanged = snapshot.mode != lastSyncedTimerMode
+    let endTimeChanged: Bool
+    switch (newEndTime, lastSyncedTimerEndTime) {
+    case (let lhs?, let rhs?):
+      endTimeChanged = abs(lhs - rhs) >= 3.0
+    case (nil, nil):
+      endTimeChanged = false
+    default:
+      endTimeChanged = true
+    }
+
+    if modeChanged || endTimeChanged {
+      update()
+    }
+  }
+
+  private func currentSleepTimerSnapshot(
+    isPlaying: Bool,
+    now: Date
+  ) -> (mode: TimerMode, endDate: Date?, remaining: TimeInterval?, chapters: Int?) {
+    guard let timer else {
+      return (.none, nil, nil, nil)
+    }
+
+    switch timer.current {
+    case .preset(let seconds), .custom(let seconds):
+      let isCountingDown = isPlaying || UserPreferences.shared.timerPauseBehavior == .none
+      let endDate = isCountingDown ? now.addingTimeInterval(seconds) : nil
+      return (.duration, endDate, seconds, nil)
+    case .chapters(let count):
+      let chapterDuration = (timer as? TimerPickerSheetViewModel)?.calculateChapterDuration(for: count)
+      let endDate = (isPlaying && chapterDuration != nil) ? now.addingTimeInterval(chapterDuration!) : nil
+      return (.chapters(count), endDate, chapterDuration, count)
+    case .none, .atTime, .duration:
+      return (.none, nil, nil, nil)
     }
   }
 }

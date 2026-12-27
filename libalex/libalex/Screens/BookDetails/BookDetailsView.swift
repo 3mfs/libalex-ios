@@ -2,11 +2,13 @@ import API
 import Combine
 import CoreNFC
 import Models
+import Nuke
 import RichText
 import SwiftUI
 
 struct BookDetailsView: View {
   @Environment(\.appTheme) var theme
+  @Environment(\.colorScheme) private var systemColorScheme
 
   @StateObject var model: Model
 
@@ -14,10 +16,25 @@ struct BookDetailsView: View {
   @State private var selectedTabIndex: Int = 0
   @State private var isDescriptionExpanded: Bool = false
   @State private var isShowingFullScreenCover = false
+  @State private var showNavTitle = false
+  @State private var artPalette: BookArtPalette?
   @Namespace private var coverNamespace
 
-  private enum CoordinateSpaces {
-    case scrollView
+  init(model: Model) {
+    _model = StateObject(wrappedValue: model)
+    let initialPalette = BookArtPalette.resolveImmediately(
+      bookID: model.bookID,
+      coverURL: model.coverURL
+    )
+    _artPalette = State(initialValue: initialPalette)
+  }
+
+  private var usesDarkTheme: Bool {
+    artPalette != nil || model.coverURL != nil
+  }
+
+  private var effectiveColorScheme: SwiftUI.ColorScheme {
+    usesDarkTheme ? .dark : systemColorScheme
   }
 
   var body: some View {
@@ -31,7 +48,33 @@ struct BookDetailsView: View {
         portraitLayout
       }
     }
-    .background(theme.colors.background.page.ignoresSafeArea())
+    .environment(\.colorScheme, effectiveColorScheme)
+    .toolbarColorScheme(usesDarkTheme ? .dark : nil, for: .navigationBar)
+    .background {
+      ZStack {
+        if let artPalette {
+          LinearGradient(
+            stops: [
+              .init(color: artPalette.primary, location: 0.0),
+              .init(color: artPalette.secondary, location: 0.52),
+              .init(color: artPalette.deepBackground, location: 1.0),
+            ],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+          )
+          .transition(.opacity)
+        } else if model.coverURL != nil {
+          Color(white: 0.14)
+        } else {
+          theme.colors.background.page
+        }
+      }
+      .ignoresSafeArea()
+    }
+    .environment(\.bookArtPalette, artPalette)
+    .task(id: model.coverURL) {
+      await loadArtPalette(for: model.coverURL)
+    }
     .fullScreenCover(item: $model.ebookReader) { model in
       NavigationStack {
         EbookReaderView(model: model)
@@ -47,7 +90,11 @@ struct BookDetailsView: View {
       if model.isLoading {
         ProgressView("Loading book details...")
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background(theme.colors.background.page.ignoresSafeArea())
+          .background(
+            (usesDarkTheme ? Color(white: 0.14) : theme.colors.background.page)
+              .ignoresSafeArea()
+          )
+          .environment(\.colorScheme, effectiveColorScheme)
       } else if let error = model.error {
         ContentUnavailableView {
           Label("Unable to Load Book", systemImage: "exclamationmark.triangle")
@@ -63,6 +110,14 @@ struct BookDetailsView: View {
       }
     }
     .toolbar {
+      ToolbarItem(placement: .principal) {
+        Text(model.title)
+          .font(.headline)
+          .lineLimit(1)
+          .opacity(showNavTitle ? 1 : 0)
+          .animation(.easeInOut(duration: 0.2), value: showNavTitle)
+      }
+
       if model.downloadState != .downloaded {
         ToolbarItem(placement: .topBarTrailing) {
           Button {
@@ -165,6 +220,10 @@ struct BookDetailsView: View {
         .tint(.primary)
       }
     }
+    .background(
+      DarkBackdropLifecycleObserver(isEnabled: usesDarkTheme)
+        .allowsHitTesting(false)
+    )
     .sheet(item: $collectionSelector) { mode in
       CollectionSelectorSheet(
         model: CollectionSelectorSheetModel(bookID: model.bookID, mode: mode)
@@ -187,20 +246,15 @@ struct BookDetailsView: View {
   }
 
   private var portraitLayout: some View {
-    GeometryReader { proxy in
-      ScrollView {
-        VStack(spacing: 0) {
-          cover(offset: proxy.safeAreaInsets.top)
-            .frame(height: 266 + proxy.safeAreaInsets.top)
+    ScrollView {
+      VStack(spacing: 20) {
+        heroCover
+          .padding(.top, 8)
 
-          contentSections(showsActionButtons: true)
-            .padding()
-            .background(theme.colors.background.page.ignoresSafeArea())
-        }
-        .padding(.vertical)
+        contentSections(showsActionButtons: true)
       }
-      .coordinateSpace(name: CoordinateSpaces.scrollView)
-      .ignoresSafeArea(edges: .top)
+      .padding(.horizontal)
+      .padding(.bottom, 120)
     }
   }
 
@@ -212,20 +266,25 @@ struct BookDetailsView: View {
         contentSections(showsActionButtons: !showsActionButtonsUnderCover)
           .padding()
       }
-      .background(theme.colors.background.page.ignoresSafeArea())
+      .background {
+        if artPalette == nil {
+          theme.colors.background.page.ignoresSafeArea()
+        }
+      }
     }
   }
 
   private func contentSections(showsActionButtons: Bool) -> some View {
-    VStack(spacing: 16) {
-      title
+    VStack(spacing: 20) {
+      VStack(spacing: 6) {
+        title
+        authorByline
+        heroMetaLine
+      }
 
       if showsActionButtons {
         actionButtons
       }
-
-      headerSection
-      MetadataSection(model: model.metadata)
 
       if let progressCard = model.progressCard {
         ProgressCard(model: progressCard)
@@ -233,6 +292,8 @@ struct BookDetailsView: View {
       if let description = model.description {
         descriptionSection(description)
       }
+      MetadataSection(model: model.metadata)
+      narratorsSection
       if let genres = model.genres, !genres.isEmpty {
         genresSection(genres)
       }
@@ -243,12 +304,12 @@ struct BookDetailsView: View {
         contentTabsSection
       }
     }
-    .buttonStyle(.borderless)
+    .buttonStyle(.plain)
   }
 
   private var title: some View {
     var result = Text(model.title)
-      .font(.title)
+      .font(.title2)
       .fontWeight(.bold)
 
     if model.flags.contains(.explicit) {
@@ -257,7 +318,7 @@ struct BookDetailsView: View {
         + Text(verbatim: " ")
         + Text(Image(systemName: "e.square.fill"))
         .font(.footnote)
-        .baselineOffset(8)
+        .baselineOffset(6)
         .foregroundStyle(.secondary)
     }
 
@@ -267,21 +328,62 @@ struct BookDetailsView: View {
         + Text(verbatim: " ")
         + Text(Image(systemName: "a.square.fill"))
         .font(.footnote)
-        .baselineOffset(8)
+        .baselineOffset(6)
         .foregroundStyle(.secondary)
     }
 
-    return VStack(alignment: .leading, spacing: 4) {
-      result
-        .multilineTextAlignment(.leading)
-        .frame(maxWidth: .infinity, alignment: .leading)
+    return VStack(alignment: .center, spacing: 4) {
+      let titleText = result
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity, alignment: .center)
+
+      if #available(iOS 18.0, *) {
+        titleText.onScrollVisibilityChange(threshold: 0.2) { isVisible in
+          showNavTitle = !isVisible
+        }
+      } else {
+        titleText
+      }
 
       if let subtitle = model.subtitle {
         Text(subtitle)
-          .font(.title3)
+          .font(.subheadline)
           .foregroundStyle(.secondary)
-          .frame(maxWidth: .infinity, alignment: .leading)
+          .multilineTextAlignment(.center)
+          .frame(maxWidth: .infinity, alignment: .center)
       }
+    }
+  }
+
+  @ViewBuilder
+  private var authorByline: some View {
+    if !model.authors.isEmpty {
+      FlowLayout(spacing: 6, alignment: .center) {
+        ForEach(Array(model.authors.enumerated()), id: \.element.id) { index, author in
+          HStack(spacing: 0) {
+            NavigationLink(
+              value: NavigationDestination.author(
+                id: author.id,
+                name: author.name,
+                libraryID: model.libraryID
+              )
+            ) {
+              Text(author.name)
+                .font(.body.weight(.medium))
+                .foregroundStyle(.primary.opacity(0.88))
+                .lineLimit(1)
+            }
+            .disabled(model.libraryID == nil)
+
+            if index < model.authors.count - 1 {
+              Text(verbatim: ",")
+                .font(.body.weight(.medium))
+                .foregroundStyle(.primary.opacity(0.88))
+            }
+          }
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .center)
     }
   }
 
@@ -326,37 +428,26 @@ struct BookDetailsView: View {
     return nil
   }
 
-  private func cover(offset: CGFloat) -> some View {
-    ParallaxHeader(coordinateSpace: CoordinateSpaces.scrollView) {
-      Cover(
-        model: Cover.Model(
-          url: model.coverURL,
-          title: model.title,
-          author: model.authors.map(\.name).joined(separator: ", "),
-          progress: model.progress.audio > 0 ? model.progress.audio : model.progress.ebook,
-          downloadProgress: coverDownloadProgress
-        ),
-        style: .plain
-      )
-      .zoomTransitionSource(id: "cover", in: coverNamespace)
-      .shadow(radius: 4)
-      .frame(width: 250, height: 250)
-      .offset(y: offset / 2 - 8)
-      .onTapGesture {
-        guard model.coverURL != nil else { return }
-        isShowingFullScreenCover = true
-      }
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
-      .background {
-        LazyImage(url: model.coverURL) { state in
-          state.image?
-            .resizable()
-            .aspectRatio(contentMode: .fill)
-            .blur(radius: 5)
-            .opacity(0.3)
-        }
-      }
+  private var heroCover: some View {
+    Cover(
+      model: Cover.Model(
+        url: model.coverURL,
+        title: model.title,
+        author: model.authors.map(\.name).joined(separator: ", "),
+        progress: model.progress.audio > 0 ? model.progress.audio : model.progress.ebook,
+        downloadProgress: coverDownloadProgress
+      ),
+      style: .plain
+    )
+    .zoomTransitionSource(id: "cover", in: coverNamespace)
+    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    .shadow(color: .black.opacity(0.38), radius: 24, y: 12)
+    .frame(width: 236, height: 236)
+    .onTapGesture {
+      guard model.coverURL != nil else { return }
+      isShowingFullScreenCover = true
     }
+    .frame(maxWidth: .infinity)
   }
 
   private func simpleCover(width: CGFloat, showsActionButtons: Bool) -> some View {
@@ -383,7 +474,7 @@ struct BookDetailsView: View {
 
       if showsActionButtons {
         actionButtons
-          .buttonStyle(.borderless)
+          .buttonStyle(.plain)
           .frame(maxWidth: width * 2 / 3)
           .padding([.horizontal, .bottom])
       }
@@ -391,139 +482,245 @@ struct BookDetailsView: View {
     .frame(width: width)
     .frame(maxHeight: .infinity)
     .background {
-      LazyImage(url: model.coverURL) { state in
-        state.image?
-          .resizable()
-          .scaledToFill()
-          .blur(radius: 5)
-          .opacity(0.3)
+      if artPalette == nil {
+        LazyImage(url: model.coverURL) { state in
+          state.image?
+            .resizable()
+            .scaledToFill()
+            .blur(radius: 5)
+            .opacity(0.3)
+        }
       }
     }
     .ignoresSafeArea(edges: .vertical)
   }
 
-  private var headerSection: some View {
-    VStack(alignment: .leading, spacing: 16) {
-      if !model.authors.isEmpty {
-        VStack(alignment: .leading, spacing: 12) {
-          Text("Authors")
-            .font(.headline)
+  @ViewBuilder
+  private var heroMetaLine: some View {
+    let extras = [model.metadata.publishedYear, model.metadata.durationText].compactMap { $0 }
+    if !model.series.isEmpty || !extras.isEmpty {
+      FlowLayout(spacing: 5, alignment: .center) {
+        ForEach(Array(model.series.enumerated()), id: \.element.id) { index, series in
+          HStack(spacing: 5) {
+            NavigationLink(
+              value: NavigationDestination.series(
+                id: series.id,
+                name: series.name,
+                libraryID: model.libraryID
+              )
+            ) {
+              Text(
+                series.sequence.isEmpty
+                  ? series.name : "\(series.name) #\(series.sequence)"
+              )
+              .font(.footnote.weight(.medium))
+              .foregroundStyle(.primary.opacity(0.72))
+              .lineLimit(1)
+            }
+            .disabled(model.libraryID == nil)
 
-          FlowLayout(spacing: 4) {
-            ForEach(model.authors, id: \.id) { author in
-              NavigationLink(
-                value: NavigationDestination.author(id: author.id, name: author.name, libraryID: model.libraryID)
-              ) {
-                Chip(
-                  title: author.name,
-                  icon: "person.circle.fill",
-                  color: .blue
-                )
-                .accessibilityLabel("\(author.name) author")
-              }
-              .disabled(model.libraryID == nil)
+            if index < model.series.count - 1 || !extras.isEmpty {
+              Text(verbatim: "·")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.primary.opacity(0.5))
+            }
+          }
+        }
+
+        ForEach(Array(extras.enumerated()), id: \.offset) { index, value in
+          HStack(spacing: 5) {
+            Text(value)
+              .font(.footnote.weight(.medium))
+              .foregroundStyle(.primary.opacity(0.68))
+              .lineLimit(1)
+
+            if index < extras.count - 1 {
+              Text(verbatim: "·")
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(.primary.opacity(0.5))
             }
           }
         }
       }
-
-      if model.metadata.hasAudio && !model.narrators.isEmpty {
-        VStack(alignment: .leading, spacing: 12) {
-          Text("Narrators")
-            .font(.headline)
-
-          FlowLayout(spacing: 4) {
-            ForEach(model.narrators, id: \.self) { narrator in
-              NavigationLink(value: NavigationDestination.narrator(name: narrator, libraryID: model.libraryID)) {
-                Chip(
-                  title: narrator,
-                  icon: "person.wave.2.fill",
-                  color: .blue
-                )
-                .accessibilityLabel("\(narrator) narrator")
-              }
-              .disabled(model.libraryID == nil)
-            }
-          }
-        }
-      }
-
-      if !model.series.isEmpty {
-        VStack(alignment: .leading, spacing: 12) {
-          Text("Series")
-            .font(.headline)
-
-          FlowLayout(spacing: 4) {
-            ForEach(model.series, id: \.id) { series in
-              NavigationLink(
-                value: NavigationDestination.series(id: series.id, name: series.name, libraryID: model.libraryID)
-              ) {
-                Chip(
-                  title: series.sequence.isEmpty
-                    ? series.name : "\(series.name) #\(series.sequence)",
-                  icon: "square.stack.3d.up.fill",
-                  color: .orange
-                )
-              }
-              .disabled(model.libraryID == nil)
-            }
-          }
-        }
-      }
+      .frame(maxWidth: .infinity, alignment: .center)
     }
-    .textSelection(.enabled)
   }
 
+  @ViewBuilder
+  private var narratorsSection: some View {
+    if model.metadata.hasAudio && !model.narrators.isEmpty {
+      VStack(alignment: .leading, spacing: 12) {
+        Text("Narrated By")
+          .font(.headline)
+
+        FlowLayout(spacing: 8, alignment: .leading) {
+          ForEach(model.narrators, id: \.self) { narrator in
+            NavigationLink(value: NavigationDestination.narrator(name: narrator, libraryID: model.libraryID)) {
+              Chip(
+                title: narrator,
+                icon: "person.wave.2.fill",
+                color: usesDarkTheme ? .white.opacity(0.8) : .blue,
+                mode: .small
+              )
+              .accessibilityLabel("\(narrator) narrator")
+            }
+            .disabled(model.libraryID == nil)
+          }
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .textSelection(.enabled)
+    }
+  }
+
+  @ViewBuilder
   private var actionButtons: some View {
+    if #available(iOS 26.0, *) {
+      GlassEffectContainer(spacing: 14) {
+        actionButtonsRow
+      }
+    } else {
+      actionButtonsRow
+    }
+  }
+
+  private var actionButtonsRow: some View {
     VStack(spacing: 12) {
-      if model.metadata.hasAudio {
-        playButton
+      HStack(spacing: 14) {
+        leftCircleAction
+
+        if model.metadata.hasAudio {
+          playButton
+        }
+
+        rightCircleAction
       }
 
       if isNarrationButtonVisible {
-        Button(action: model.onDownloadTapped) {
-          narrationButtonLabel
-            .frame(maxWidth: .infinity)
-            .padding()
-            .background {
-              actionBackground(progress: coverDownloadProgress)
-                .animation(.linear(duration: 0.5), value: coverDownloadProgress)
-            }
-            .foregroundColor(.white)
-            .cornerRadius(12)
-        }
-        .disabled(model.isPreparingNarration)
-      }
-
-      if model.metadata.isEbook {
-        Button(action: model.onReadTapped) {
-          Label("Read", systemImage: "book.fill")
-            .frame(maxWidth: .infinity)
-            .padding()
-            .background {
-              actionBackground(progress: model.progress.ebook)
-            }
-            .foregroundColor(.white)
-            .cornerRadius(12)
-        }
+        narrationGlassButton
       }
     }
+    .frame(maxWidth: .infinity, alignment: .center)
+  }
+
+  @ViewBuilder
+  private var leftCircleAction: some View {
+    if model.metadata.isEbook {
+      circleGlassButton(systemImage: "book.fill", label: "Read", action: model.onReadTapped)
+    } else if model.actions.contains(.viewBookmarks) {
+      circleGlassButton(systemImage: "bookmark.fill", label: "Your Bookmarks") {
+        model.bookmarks?.isPresented = true
+      }
+    } else if model.downloadState == .notDownloaded {
+      circleGlassButton(systemImage: "arrow.down", label: "Download", action: model.onDownloadTapped)
+    }
+  }
+
+  @ViewBuilder
+  private var rightCircleAction: some View {
+    if model.actions.contains(.addToQueue) {
+      circleGlassButton(systemImage: "plus", label: "Add to Queue", action: model.onAddToQueueTapped)
+    } else if model.actions.contains(.removeFromQueue) {
+      circleGlassButton(
+        systemImage: "checkmark",
+        label: "Remove from Queue",
+        action: model.onRemoveFromQueueTapped
+      )
+    }
+  }
+
+  private func circleGlassButton(
+    systemImage: String,
+    label: LocalizedStringKey,
+    action: @escaping () -> Void
+  ) -> some View {
+    Button(action: action) {
+      let icon = Image(systemName: systemImage)
+        .font(.body.weight(.semibold))
+        .foregroundStyle(.primary)
+        .frame(width: 48, height: 48)
+
+      if #available(iOS 26.0, *) {
+        icon
+          .glassEffect(.regular.interactive(), in: .circle)
+      } else {
+        icon
+          .background(
+            artPalette != nil ? Color.white.opacity(0.16) : Color.primary.opacity(0.08),
+            in: .circle
+          )
+      }
+    }
+    .accessibilityLabel(label)
   }
 
   private var playButton: some View {
     Button(action: model.onPlayTapped) {
-      Label(
-        playButtonText,
-        systemImage: model.isPlaying ? "pause.fill" : "play.fill"
-      )
-      .frame(maxWidth: .infinity)
-      .padding()
-      .background {
-        actionBackground(progress: model.progress.audio)
+      Label {
+        Text(playButtonText)
+          .font(.body.weight(.semibold))
+      } icon: {
+        Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
+          .font(.subheadline.weight(.bold))
       }
-      .foregroundColor(.white)
-      .cornerRadius(12)
+      .foregroundStyle(Color.black)
+      .frame(minWidth: 168)
+      .padding(.horizontal, 32)
+      .padding(.vertical, 14)
+      .background(Color.white, in: .capsule)
+      .overlay(alignment: .bottom) {
+        if model.progress.audio >= 0.01, model.progress.audio < 1.0 {
+          GeometryReader { geometry in
+            let trackWidth = max(0, geometry.size.width - 44)
+            ZStack(alignment: .leading) {
+              Capsule()
+                .fill(Color.black.opacity(0.12))
+              Capsule()
+                .fill(artPalette?.lightAccent ?? Color.black)
+                .frame(width: trackWidth * model.progress.audio)
+            }
+            .frame(width: trackWidth, height: 3)
+            .frame(maxWidth: .infinity, alignment: .center)
+          }
+          .frame(height: 3)
+          .padding(.bottom, 5)
+        }
+      }
+      .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
     }
+  }
+
+  private var narrationGlassButton: some View {
+    Button(action: model.onDownloadTapped) {
+      narrationButtonLabel
+        .font(.body.weight(.semibold))
+        .foregroundStyle(Color.black)
+        .frame(minWidth: 200)
+        .padding(.horizontal, 28)
+        .padding(.vertical, 14)
+        .background(Color.white, in: .capsule)
+        .overlay(alignment: .bottom) {
+          if let progress = coverDownloadProgress, progress >= 0.01, progress < 1.0 {
+            GeometryReader { geometry in
+              let trackWidth = max(0, geometry.size.width - 44)
+              ZStack(alignment: .leading) {
+                Capsule()
+                  .fill(Color.black.opacity(0.12))
+                Capsule()
+                  .fill(artPalette?.lightAccent ?? Color.black)
+                  .frame(width: trackWidth * progress)
+              }
+              .frame(width: trackWidth, height: 3)
+              .frame(maxWidth: .infinity, alignment: .center)
+            }
+            .frame(height: 3)
+            .padding(.bottom, 5)
+            .animation(.linear(duration: 0.5), value: progress)
+          }
+        }
+        .shadow(color: .black.opacity(0.18), radius: 8, y: 4)
+    }
+    .disabled(model.isPreparingNarration)
   }
 
   private var isNarrationButtonVisible: Bool {
@@ -538,7 +735,7 @@ struct BookDetailsView: View {
         Text("Preparing Narration…")
       } icon: {
         ProgressView()
-          .tint(.white)
+          .tint(.black)
       }
     } else if case .downloading = model.downloadState {
       Label("Downloading…", systemImage: "arrow.down.circle")
@@ -559,35 +756,18 @@ struct BookDetailsView: View {
     }
   }
 
-  @ViewBuilder
-  func actionBackground(progress: Double?) -> some View {
-    if let progress, progress >= 0.01 {
-      GeometryReader { geometry in
-        ZStack(alignment: .leading) {
-          Color.accentColor.opacity(0.6)
-
-          Rectangle()
-            .fill(Color.accentColor)
-            .frame(width: geometry.size.width * progress)
-        }
-      }
-    } else {
-      Color.accentColor
-    }
-  }
-
   private func genresSection(_ genres: [String]) -> some View {
     VStack(alignment: .leading, spacing: 12) {
       Text("Genres")
         .font(.headline)
 
-      FlowLayout(spacing: 4) {
+      FlowLayout(spacing: 8) {
         ForEach(genres, id: \.self) { genre in
           NavigationLink(value: NavigationDestination.genre(name: genre, libraryID: model.libraryID)) {
             Chip(
               title: genre,
               icon: "theatermasks.fill",
-              color: .gray
+              color: usesDarkTheme ? .white.opacity(0.75) : .gray
             )
           }
           .disabled(model.libraryID == nil)
@@ -601,13 +781,13 @@ struct BookDetailsView: View {
       Text("Tags")
         .font(.headline)
 
-      FlowLayout(spacing: 4) {
+      FlowLayout(spacing: 8) {
         ForEach(tags, id: \.self) { tag in
           NavigationLink(value: NavigationDestination.tag(name: tag, libraryID: model.libraryID)) {
             Chip(
               title: tag,
               icon: "tag.fill",
-              color: .gray
+              color: usesDarkTheme ? .white.opacity(0.75) : .gray
             )
           }
           .disabled(model.libraryID == nil)
@@ -617,32 +797,45 @@ struct BookDetailsView: View {
   }
 
   private func descriptionSection(_ description: String) -> some View {
-    VStack(alignment: .leading, spacing: 12) {
+    VStack(alignment: .leading, spacing: 10) {
       Text("Description")
         .font(.headline)
 
-      ZStack(alignment: .bottom) {
-        RichText(
-          html: description,
-          configuration: Configuration(
-            customCSS: "body { font: -apple-system-subheadline; }"
-          )
+      let css =
+        usesDarkTheme
+        ? "body { font: -apple-system-subheadline; color: rgba(255, 255, 255, 0.88); background: transparent; } a { color: #ffffff; }"
+        : "body { font: -apple-system-subheadline; }"
+      let text = RichText(
+        html: description,
+        configuration: Configuration(
+          customCSS: css
         )
-        .frame(maxHeight: isDescriptionExpanded ? nil : 180, alignment: .top)
-        .contentShape(.rect)
-        .clipped()
-        .allowsHitTesting(false)
+      )
+      .frame(maxHeight: isDescriptionExpanded ? nil : 180, alignment: .top)
+      .contentShape(.rect)
+      .clipped()
+      .allowsHitTesting(false)
 
-        if !isDescriptionExpanded {
-          LinearGradient(
-            colors: [.clear, theme.colors.background.page],
-            startPoint: .top,
-            endPoint: .bottom
+      Group {
+        if isDescriptionExpanded {
+          text
+        } else {
+          text.mask(
+            LinearGradient(
+              stops: [
+                .init(color: .black, location: 0),
+                .init(color: .black, location: 0.72),
+                .init(color: .clear, location: 1),
+              ],
+              startPoint: .top,
+              endPoint: .bottom
+            )
           )
-          .frame(height: 60)
-          .accessibilityHidden(true)
         }
       }
+      .padding(14)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .bookPaneCard(variant: .primary)
     }
     .contentShape(.rect)
     .onTapGesture {
@@ -651,6 +844,31 @@ struct BookDetailsView: View {
       }
     }
     .textSelection(.enabled)
+  }
+
+  private func loadArtPalette(for url: URL?) async {
+    if let cached = BookArtPalette.cached(for: model.bookID) {
+      artPalette = cached
+      return
+    }
+    guard let url else {
+      artPalette = nil
+      return
+    }
+    if let resolved = BookArtPalette.resolveImmediately(bookID: model.bookID, coverURL: url) {
+      artPalette = resolved
+      return
+    }
+    let request = ImageRequest(url: url, processors: [.resize(width: 60)])
+    guard let image = try? await ImagePipeline.shared.image(for: request),
+      let extracted = image.coverPalette
+    else { return }
+
+    let palette = BookArtPalette(extracted)
+    BookArtPalette.store(palette, for: model.bookID)
+    withAnimation(.easeInOut(duration: 0.3)) {
+      artPalette = palette
+    }
   }
 }
 

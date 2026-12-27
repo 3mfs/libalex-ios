@@ -31,14 +31,44 @@ final class BookDetailsViewModel: BookDetailsView.Model {
 
   init(bookID: String) {
     let initialMediaProgress = try? MediaProgress.fetch(bookID: bookID)
+    let initialLocalBook = try? LocalBook.fetch(bookID: bookID)
+    let cachedBook = initialLocalBook == nil ? Audiobookshelf.shared.books.cachedBook(id: bookID) : nil
+
+    let initialLibraryID = cachedBook?.libraryID
+    let initialTitle = initialLocalBook?.title ?? cachedBook?.title ?? ""
+    let initialSubtitle = initialLocalBook?.subtitle ?? cachedBook?.media.metadata.subtitle
+    let initialAuthors: [BookDetailsView.Model.Author] =
+      initialLocalBook?.authors.map { .init(id: $0.id, name: $0.name) }
+      ?? cachedBook?.media.metadata.authors?.map { .init(id: $0.id, name: $0.name) }
+      ?? []
+    let initialNarrators = initialLocalBook?.narrators ?? cachedBook?.media.metadata.narrators ?? []
+    let initialSeries: [BookDetailsView.Model.Series] =
+      initialLocalBook?.series.map { .init(id: $0.id, name: $0.name, sequence: $0.sequence) }
+      ?? cachedBook?.series?.map { .init(id: $0.id, name: $0.name, sequence: $0.sequence) }
+      ?? []
+    let initialCoverURL = initialLocalBook?.coverURL(raw: true) ?? cachedBook?.coverURL(raw: true)
+    let initialGenres = initialLocalBook?.genres ?? cachedBook?.genres
+    let initialDescription = initialLocalBook?.bookDescription ?? cachedBook?.description ?? cachedBook?.descriptionPlain
+
     super.init(
       bookID: bookID,
+      libraryID: initialLibraryID,
+      title: initialTitle,
+      subtitle: initialSubtitle,
+      authors: initialAuthors,
+      narrators: initialNarrators,
+      series: initialSeries,
+      coverURL: initialCoverURL,
       progress: (initialMediaProgress?.progress ?? 0, initialMediaProgress?.ebookProgress ?? 0),
       isLoading: false,
+      genres: initialGenres,
+      description: initialDescription,
       tabs: [],
       metadata: .init(),
       progressCard: initialMediaProgress.map { ProgressCard.Model($0) }
     )
+    localBook = initialLocalBook
+    book = cachedBook
     mediaProgress = initialMediaProgress
     updateActions()
   }

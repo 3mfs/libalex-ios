@@ -15,6 +15,19 @@ struct BookPlayer: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   @Namespace private var coverNamespace
+  @State private var initialPalette: BookArtPalette?
+
+  init(model: Model) {
+    self.model = model
+    let resolved =
+      model.artPalette
+      ?? BookArtPalette.resolveImmediately(bookID: model.id, coverURL: model.coverURL)
+    _initialPalette = State(initialValue: resolved)
+  }
+
+  private var artPalette: BookArtPalette? {
+    model.artPalette ?? initialPalette
+  }
 
   private var matchedCoverNamespace: Namespace.ID? {
     reduceMotion ? nil : coverNamespace
@@ -68,6 +81,7 @@ struct BookPlayer: View {
         }
       }
       .environment(\.colorScheme, .dark)
+      .environment(\.bookArtPalette, artPalette)
       .toolbarColorScheme(.dark, for: .navigationBar)
       .animation(.easeInOut, value: model.isLocked)
       .animation(.easeInOut, value: model.positionSyncMessage)
@@ -276,10 +290,18 @@ struct BookPlayer: View {
   private var playerBackground: some View {
     switch preferences.playerBackgroundStyle {
     case .gradient:
-      if #available(iOS 18.0, *) {
-        meshBackground
+      if let artPalette {
+        LinearGradient(
+          stops: [
+            .init(color: artPalette.primary, location: 0.0),
+            .init(color: artPalette.secondary, location: 0.52),
+            .init(color: artPalette.deepBackground, location: 1.0),
+          ],
+          startPoint: .topLeading,
+          endPoint: .bottomTrailing
+        )
       } else {
-        solidBackground
+        Color(white: 0.14)
       }
     case .solid:
       solidBackground
@@ -289,39 +311,14 @@ struct BookPlayer: View {
   }
 
   private var solidBackground: some View {
-    model.backgroundColor
+    (artPalette?.primary ?? Color(white: 0.14))
       .overlay {
         LinearGradient(
-          colors: [.clear, .black.opacity(0.3)],
+          colors: [.clear, (artPalette?.deepBackground ?? .black).opacity(0.45)],
           startPoint: .top,
           endPoint: .bottom
         )
       }
-  }
-
-  @available(iOS 18.0, *)
-  private var meshBackground: some View {
-    let color = model.backgroundColor
-    let secondary = model.secondaryBackgroundColor
-    let middle = color.mix(with: secondary, by: 0.5)
-    return MeshGradient(
-      width: 3,
-      height: 3,
-      points: [
-        [0, 0], [0.5, 0], [1, 0],
-        [0, 0.5], [0.5, 0.5], [1, 0.5],
-        [0, 1], [0.5, 1], [1, 1],
-      ],
-      colors: [
-        color, middle, secondary,
-        color.mix(with: .black, by: 0.15),
-        color.mix(with: secondary, by: 0.6).mix(with: .black, by: 0.2),
-        secondary.mix(with: .black, by: 0.3),
-        color.mix(with: .black, by: 0.55),
-        color.mix(with: .black, by: 0.6),
-        middle.mix(with: .black, by: 0.55),
-      ]
-    )
   }
 
   private var transcript: TranscriptView.Model? {
@@ -408,18 +405,32 @@ struct BookPlayer: View {
         Haptics.impact(.soft)
         chapters.isPresented = true
       }) {
-        Marquee {
-          HStack {
-            Image(systemName: "list.bullet")
-              .foregroundColor(.white.opacity(0.7))
+        let pill = HStack(spacing: 8) {
+          Image(systemName: "list.bullet")
+            .font(.caption.weight(.semibold))
+            .foregroundColor(.white.opacity(0.75))
+          Marquee {
             Text(chapter.title)
               .foregroundColor(.white)
-              .font(.headline)
+              .font(.subheadline.weight(.semibold))
           }
+          .id(chapter.title)
+          Image(systemName: "chevron.up.chevron.down")
+            .font(.caption2.weight(.semibold))
+            .foregroundColor(.white.opacity(0.6))
         }
-        .id(chapter.title)
-        .buttonStyle(.plain)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+
+        if #available(iOS 26.0, *) {
+          pill.glassEffect(.regular.interactive(), in: .capsule)
+        } else {
+          pill
+            .background(Color.white.opacity(0.12), in: .capsule)
+            .overlay(Capsule().stroke(Color.white.opacity(0.14), lineWidth: 0.75))
+        }
       }
+      .buttonStyle(.plain)
       .padding(.horizontal, 8)
     } else {
       Marquee {
@@ -435,7 +446,7 @@ struct BookPlayer: View {
     VStack {
       Spacer()
 
-      HStack(spacing: 6) {
+      let pill = HStack(spacing: 6) {
         Image(systemName: "lock.fill")
         Text("Hold to unlock")
       }
@@ -443,9 +454,15 @@ struct BookPlayer: View {
       .fontWeight(.bold)
       .padding(.horizontal, 14)
       .padding(.vertical, 10)
-      .background(Color.black.opacity(0.7))
       .foregroundColor(.white)
-      .clipShape(.capsule)
+
+      Group {
+        if #available(iOS 26.0, *) {
+          pill.glassEffect(.regular.interactive(), in: .capsule)
+        } else {
+          pill.background(.ultraThinMaterial, in: .capsule)
+        }
+      }
       .contentShape(.capsule)
       .onLongPressGesture(minimumDuration: 1) {
         Haptics.impact(.medium)
@@ -485,6 +502,7 @@ extension BookPlayer {
     var playbackProgress: PlaybackProgressView.Model
 
     var downloadState: DownloadManager.DownloadState
+    var artPalette: BookArtPalette?
     var backgroundColor: Color = .black
     var secondaryBackgroundColor: Color = .black
     var progressTint: Color?

@@ -263,6 +263,30 @@ extension PlayerManager: PlayerManagerProtocol {
     current?.onPauseTapped()
   }
 
+  func toggleWidgetSleepTimer() {
+    if current == nil {
+      restoreLastPlayer()
+    }
+    guard let currentPlayer = current else { return }
+
+    switch currentPlayer.timer.current {
+    case .preset, .custom, .chapters:
+      currentPlayer.timer.onOffSelected()
+    case .none, .atTime, .duration:
+      switch userPreferences.widgetSleepTimerInterval {
+      case .duration(let seconds):
+        currentPlayer.timer.onQuickTimerSelected(max(1, Int((seconds / 60.0).rounded())))
+      case .chapters(let count):
+        currentPlayer.timer.onChaptersChanged(max(1, count))
+        currentPlayer.timer.onStartTimerTapped()
+      case .off:
+        currentPlayer.timer.onQuickTimerSelected(30)
+      }
+    }
+
+    (currentPlayer as? BookPlayerModel)?.updateWidget()
+  }
+
   func play(_ bookID: String) async {
     await start(bookID, autoPlay: true)
   }

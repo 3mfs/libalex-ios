@@ -6,29 +6,22 @@ extension BookPlayer {
     var namespace: Namespace.ID?
 
     var body: some View {
-      NavigationLink(
-        value: model.podcastID != nil
-          ? NavigationDestination.podcast(id: model.podcastID ?? model.id)
-          : NavigationDestination.book(id: model.id)
-      ) {
-        Cover(url: model.coverURL, style: .plain)
-          .matchedCover(in: namespace)
-          .frame(minWidth: 200, maxWidth: 600, minHeight: 200, maxHeight: 600)
-          .aspectRatio(1, contentMode: .fit)
-          .shadow(color: .black.opacity(0.5), radius: 20, x: 0, y: 10)
-      }
-      .accessibilityLabel("Book details")
-      .overlay(alignment: .topLeading) {
-        let progress = model.playbackProgress.totalProgress.formatted(.percent.precision(.fractionLength(0)))
-        badge(text: Text(progress), accessibilityLabel: progress)
-      }
-      .overlay(alignment: .topTrailing) {
-        VStack(alignment: .trailing, spacing: 6) {
-          timerOverlay
-          alarmOverlay
+      Cover(url: model.coverURL, style: .plain)
+        .matchedCover(in: namespace)
+        .frame(minWidth: 200, maxWidth: 600, minHeight: 200, maxHeight: 600)
+        .aspectRatio(1, contentMode: .fit)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .shadow(color: .black.opacity(0.38), radius: 24, y: 12)
+        .overlay(alignment: .topLeading) {
+          let progress = model.playbackProgress.totalProgress.formatted(.percent.precision(.fractionLength(0)))
+          badge(text: Text(progress), accessibilityLabel: progress)
         }
-      }
-      .buttonStyle(.plain)
+        .overlay(alignment: .topTrailing) {
+          VStack(alignment: .trailing, spacing: 6) {
+            timerOverlay
+            alarmOverlay
+          }
+        }
     }
 
     @ViewBuilder
@@ -71,7 +64,7 @@ extension BookPlayer {
 
     @ViewBuilder
     private func badge(icon: String? = nil, text: Text, accessibilityLabel: String) -> some View {
-      HStack(spacing: 4) {
+      let content = HStack(spacing: 4) {
         if let icon {
           Image(systemName: icon)
         }
@@ -81,10 +74,18 @@ extension BookPlayer {
       .fontWeight(.bold)
       .padding(.horizontal, 8)
       .padding(.vertical, 4)
-      .background(Color.black.opacity(0.7))
       .foregroundColor(.white)
-      .clipShape(.capsule)
-      .padding(4)
+
+      Group {
+        if #available(iOS 26.0, *) {
+          content.glassEffect(.regular, in: .capsule)
+        } else {
+          content
+            .background(.ultraThinMaterial, in: .capsule)
+            .overlay(Capsule().stroke(Color.white.opacity(0.16), lineWidth: 0.75))
+        }
+      }
+      .padding(8)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(accessibilityLabel)
     }

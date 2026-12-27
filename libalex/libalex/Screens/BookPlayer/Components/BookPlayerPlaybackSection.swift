@@ -4,6 +4,7 @@ import SwiftUI
 struct BookPlayerPlaybackSection: View {
   @ObservedObject var model: BookPlayer.Model
   @ObservedObject private var preferences = UserPreferences.shared
+  @Environment(\.bookArtPalette) private var artPalette
 
   var body: some View {
     VStack(spacing: 32) {
@@ -30,7 +31,9 @@ struct BookPlayerPlaybackSection: View {
   }
 
   private var progressTint: Color? {
-    guard preferences.coverColorProgressBar, let tint = model.progressTint else {
+    guard preferences.coverColorProgressBar,
+      let tint = artPalette?.darkAccent ?? model.progressTint
+    else {
       return preferences.accentColor
     }
     return tint

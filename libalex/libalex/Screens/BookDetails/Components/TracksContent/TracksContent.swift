@@ -42,8 +42,7 @@ struct TracksContent: View {
       }
     }
     .padding()
-    .background(theme.colors.background.card)
-    .cornerRadius(8)
+    .bookPaneCard(variant: .secondary)
   }
 
   private func formatDuration(_ seconds: Double) -> String {

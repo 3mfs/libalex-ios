@@ -41,6 +41,11 @@ public final class BooksService: @unchecked Sendable {
     )
   }
 
+  public func cachedBook(id: String) -> Book? {
+    guard let cached = cacheLock.withLock({ audioSiloBooks[id] }) else { return nil }
+    return mapAudioSiloBook(cached, bookID: id, chaptersResponse: nil)
+  }
+
   public func fetch(id: String) async throws -> Book {
     guard let networkService = audiobookshelf.networkService else {
       throw Audiobookshelf.AudiobookshelfError.networkError(

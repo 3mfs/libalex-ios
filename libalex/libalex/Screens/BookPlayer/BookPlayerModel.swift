@@ -196,6 +196,10 @@ final class BookPlayerModel: BookPlayer.Model {
     player?.time ?? mediaProgress.currentTime
   }
 
+  func updateWidget() {
+    widgetManager.update()
+  }
+
   override func onTogglePlaybackTapped() {
     if isPlaying {
       onPauseTapped()
@@ -840,15 +844,28 @@ extension BookPlayerModel {
 
   private func loadBackgroundColor() {
     guard let coverURL else { return }
-    Task {
-      let request = ImageRequest(url: coverURL)
+    Task { @MainActor [weak self] in
+      guard let self else { return }
+      if let cached = BookArtPalette.cached(for: self.id)
+        ?? BookArtPalette.resolveImmediately(bookID: self.id, coverURL: coverURL)
+      {
+        self.artPalette = cached
+        self.backgroundColor = cached.primary
+        self.secondaryBackgroundColor = cached.secondary
+        self.progressTint = cached.darkAccent
+        return
+      }
+      let request = ImageRequest(url: coverURL, processors: [.resize(width: 60)])
       guard let image = try? await ImagePipeline.shared.image(for: request),
-        let palette = image.coverPalette
+        let extracted = image.coverPalette
       else { return }
-      withAnimation(.easeIn(duration: 0.5)) {
-        self.backgroundColor = Color(palette.background)
-        self.secondaryBackgroundColor = Color(palette.secondary)
-        self.progressTint = palette.accent.map(Color.init)
+      let palette = BookArtPalette(extracted)
+      BookArtPalette.store(palette, for: self.id)
+      withAnimation(.easeInOut(duration: 0.35)) {
+        self.artPalette = palette
+        self.backgroundColor = Color(extracted.background)
+        self.secondaryBackgroundColor = Color(extracted.secondary)
+        self.progressTint = extracted.accent.map(Color.init)
       }
     }
   }
@@ -936,7 +953,8 @@ extension BookPlayerModel {
       player: player,
       chapters: chapters,
       mediaProgress: mediaProgress,
-      playbackProgress: playbackProgress
+      playbackProgress: playbackProgress,
+      timer: timer
     )
 
     observeSpeedChanged()

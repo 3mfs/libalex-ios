@@ -17,8 +17,7 @@ struct ProgressCard: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding()
-    .background(theme.colors.background.card)
-    .clipShape(.rect(cornerRadius: 8))
+    .bookPaneCard(variant: .primary)
   }
 
   private var progressRow: some View {

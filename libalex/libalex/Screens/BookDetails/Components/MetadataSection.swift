@@ -1,79 +1,83 @@
 import SwiftUI
 
 struct MetadataSection: View {
+  @Environment(\.appTheme) var theme
   let model: Model
 
-  var body: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      Text("Metadata")
-        .font(.headline)
+  private struct MetadataRow: Identifiable {
+    let id: String
+    let icon: String
+    let label: LocalizedStringKey
+    let value: String
+  }
 
-      VStack(alignment: .leading, spacing: 8) {
-        if let publisher = model.publisher {
-          HStack {
-            Image(systemName: "building.2")
-              .accessibilityHidden(true)
-            Text("**Publisher:** \(publisher)")
-          }
-          .font(.subheadline)
-        }
-
-        if let publishedYear = model.publishedYear {
-          HStack {
-            Image(systemName: "calendar")
-              .accessibilityHidden(true)
-            Text("**Published:** \(publishedYear)")
-          }
-          .font(.subheadline)
-        }
-
-        if let language = model.language {
-          HStack {
-            Image(systemName: "globe")
-              .accessibilityHidden(true)
-            Text("**Language:** \(language)")
-          }
-          .font(.subheadline)
-        }
-
-        if let duration = model.durationText {
-          HStack {
-            Image(systemName: "clock")
-              .accessibilityHidden(true)
-            Text("**Duration:** \(duration)")
-          }
-          .font(.subheadline)
-        }
-
-        if let size = model.size {
-          HStack {
-            Image(systemName: "internaldrive")
-              .accessibilityHidden(true)
-            Text("**Size:** \(size)")
-          }
-          .font(.subheadline)
-        }
-
-        if let bitrate = model.bitrate {
-          HStack {
-            Image(systemName: "speedometer")
-              .accessibilityHidden(true)
-            Text("**Bitrate:** \(bitrate)")
-          }
-          .font(.subheadline)
-        }
-
-        if let narrationSize = model.narrationSize {
-          HStack {
-            Image(systemName: "waveform")
-              .accessibilityHidden(true)
-            Text("**Narration:** Included (\(narrationSize))")
-          }
-          .font(.subheadline)
-        }
-      }
+  private var rows: [MetadataRow] {
+    var result: [MetadataRow] = []
+    if let duration = model.durationText {
+      result.append(MetadataRow(id: "duration", icon: "clock", label: "Duration", value: duration))
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
+    if let size = model.size {
+      result.append(MetadataRow(id: "size", icon: "internaldrive", label: "Size", value: size))
+    }
+    if let publishedYear = model.publishedYear {
+      result.append(MetadataRow(id: "published", icon: "calendar", label: "Published", value: publishedYear))
+    }
+    if let publisher = model.publisher {
+      result.append(MetadataRow(id: "publisher", icon: "building.2", label: "Publisher", value: publisher))
+    }
+    if let language = model.language {
+      result.append(MetadataRow(id: "language", icon: "globe", label: "Language", value: language))
+    }
+    if let bitrate = model.bitrate {
+      result.append(MetadataRow(id: "bitrate", icon: "speedometer", label: "Bitrate", value: bitrate))
+    }
+    if let narrationSize = model.narrationSize {
+      result.append(
+        MetadataRow(id: "narration", icon: "waveform", label: "Narration", value: "Included (\(narrationSize))")
+      )
+    }
+    return result
+  }
+
+  var body: some View {
+    if !rows.isEmpty {
+      VStack(alignment: .leading, spacing: 10) {
+        Text("Metadata")
+          .font(.headline)
+
+        VStack(alignment: .leading, spacing: 0) {
+          ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
+            HStack(spacing: 10) {
+              Image(systemName: row.icon)
+                .foregroundStyle(.secondary)
+                .frame(width: 18)
+                .accessibilityHidden(true)
+
+              Text(row.label)
+                .foregroundStyle(.secondary)
+
+              Spacer(minLength: 8)
+
+              Text(row.value)
+                .fontWeight(.medium)
+                .multilineTextAlignment(.trailing)
+            }
+            .font(.subheadline)
+            .padding(.vertical, 10)
+
+            if index < rows.count - 1 {
+              Divider()
+                .opacity(0.5)
+            }
+          }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .bookPaneCard(variant: .secondary)
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
   }
 }
 

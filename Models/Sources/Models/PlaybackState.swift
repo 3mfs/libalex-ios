@@ -9,6 +9,9 @@ public struct PlaybackState: Codable, Sendable {
   public let duration: Double
   public let isPlaying: Bool
   public let playbackSpeed: Float
+  public let sleepTimerEndDate: Date?
+  public let sleepTimerRemaining: TimeInterval?
+  public let sleepTimerChapters: Int?
 
   public init(
     bookID: String,
@@ -18,7 +21,10 @@ public struct PlaybackState: Codable, Sendable {
     currentTime: Double,
     duration: Double,
     isPlaying: Bool,
-    playbackSpeed: Float = 1.0
+    playbackSpeed: Float = 1.0,
+    sleepTimerEndDate: Date? = nil,
+    sleepTimerRemaining: TimeInterval? = nil,
+    sleepTimerChapters: Int? = nil
   ) {
     self.bookID = bookID
     self.title = title
@@ -28,10 +34,20 @@ public struct PlaybackState: Codable, Sendable {
     self.duration = duration
     self.isPlaying = isPlaying
     self.playbackSpeed = playbackSpeed
+    self.sleepTimerEndDate = sleepTimerEndDate
+    self.sleepTimerRemaining = sleepTimerRemaining
+    self.sleepTimerChapters = sleepTimerChapters
   }
 
   public var progress: Double {
     guard duration > 0 else { return 0 }
     return currentTime / duration
+  }
+
+  public var hasActiveSleepTimer: Bool {
+    if let sleepTimerEndDate, sleepTimerEndDate > Date() { return true }
+    if let sleepTimerRemaining, sleepTimerRemaining > 0 { return true }
+    if let sleepTimerChapters, sleepTimerChapters > 0 { return true }
+    return false
   }
 }

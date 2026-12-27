@@ -1,3 +1,6 @@
+import Nuke
+import Observation
+import SwiftUI
 import UIKit
 
 extension UIImage {
@@ -202,6 +205,203 @@ extension UIImage {
         perceptualHue: ColorCluster.perceptualHue(red: red, green: green, blue: blue),
         weight: weight
       )
+    }
+  }
+}
+
+struct BookArtPalette: Equatable, Sendable {
+  enum PaneVariant {
+    case primary
+    case secondary
+  }
+
+  let primary: Color
+  let secondary: Color
+  let deepBackground: Color
+  let lightAccent: Color
+  let darkAccent: Color
+
+  @MainActor
+  private static var cache: [String: BookArtPalette] = [:]
+
+  @MainActor
+  static func cached(for bookID: String) -> BookArtPalette? {
+    cache[bookID]
+  }
+
+  @MainActor
+  static func store(_ palette: BookArtPalette, for bookID: String) {
+    cache[bookID] = palette
+  }
+
+  @MainActor
+  static func resolveImmediately(bookID: String, coverURL: URL?) -> BookArtPalette? {
+    if let cached = cache[bookID] {
+      return cached
+    }
+    guard let coverURL else { return nil }
+    let image =
+      ImagePipeline.shared.cache.cachedImage(for: ImageRequest(url: coverURL))?.image
+      ?? ImagePipeline.shared.cache.cachedImage(
+        for: ImageRequest(url: coverURL, processors: [.resize(width: 60)])
+      )?.image
+    guard let image, let extracted = image.coverPalette else { return nil }
+    let palette = BookArtPalette(extracted)
+    cache[bookID] = palette
+    return palette
+  }
+
+  init(_ palette: UIImage.CoverPalette) {
+    primary = Color(palette.background)
+    secondary = Color(palette.secondary)
+
+    var bgHue: CGFloat = 0
+    var bgSat: CGFloat = 0
+    var bgBright: CGFloat = 0
+    var bgAlpha: CGFloat = 0
+    if palette.background.getHue(&bgHue, saturation: &bgSat, brightness: &bgBright, alpha: &bgAlpha) {
+      deepBackground = Color(
+        UIColor(hue: bgHue, saturation: bgSat, brightness: bgBright * 0.62, alpha: bgAlpha)
+      )
+    } else {
+      deepBackground = Color(palette.background)
+    }
+
+    let rawAccent = palette.accent ?? palette.background
+    darkAccent = Color(rawAccent)
+
+    var hue: CGFloat = 0
+    var saturation: CGFloat = 0
+    var brightness: CGFloat = 0
+    var alpha: CGFloat = 0
+    if rawAccent.getHue(&hue, saturation: &saturation, brightness: &brightness, alpha: &alpha) {
+      let adjusted = UIColor(
+        hue: hue,
+        saturation: max(saturation, 0.55),
+        brightness: min(brightness, 0.56),
+        alpha: alpha
+      )
+      lightAccent = Color(adjusted)
+    } else {
+      lightAccent = Color(rawAccent)
+    }
+  }
+
+  func accent(for colorScheme: ColorScheme) -> Color {
+    colorScheme == .dark ? darkAccent : lightAccent
+  }
+
+  func paneFill(for variant: PaneVariant, colorScheme: ColorScheme) -> Color {
+    let base = variant == .primary ? primary : secondary
+    return base.opacity(colorScheme == .dark ? 0.18 : 0.09)
+  }
+
+  func paneBorder(for variant: PaneVariant, colorScheme: ColorScheme) -> Color {
+    let base = variant == .primary ? primary : secondary
+    return base.opacity(colorScheme == .dark ? 0.32 : 0.22)
+  }
+}
+
+private struct BookArtPaletteKey: EnvironmentKey {
+  static let defaultValue: BookArtPalette? = nil
+}
+
+extension EnvironmentValues {
+  var bookArtPalette: BookArtPalette? {
+    get { self[BookArtPaletteKey.self] }
+    set { self[BookArtPaletteKey.self] = newValue }
+  }
+}
+
+private struct BookPaneCardModifier: ViewModifier {
+  @Environment(\.appTheme) private var theme
+  @Environment(\.bookArtPalette) private var artPalette
+  @Environment(\.colorScheme) private var colorScheme
+
+  let variant: BookArtPalette.PaneVariant
+
+  func body(content: Content) -> some View {
+    let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+    content
+      .background {
+        if artPalette != nil {
+          ZStack {
+            shape.fill(Color.black.opacity(0.14))
+            shape.fill(Color.white.opacity(variant == .primary ? 0.11 : 0.08))
+          }
+        } else {
+          shape.fill(theme.colors.background.card)
+        }
+      }
+      .overlay(
+        shape.stroke(
+          artPalette != nil ? Color.white.opacity(0.14) : .primary.opacity(0.06),
+          lineWidth: 0.75
+        )
+      )
+  }
+}
+
+extension View {
+  func bookPaneCard(variant: BookArtPalette.PaneVariant = .primary) -> some View {
+    modifier(BookPaneCardModifier(variant: variant))
+  }
+}
+
+@Observable
+@MainActor
+final class TabBarChromeTheme {
+  static let shared = TabBarChromeTheme()
+  var isDarkBackdrop = false
+}
+
+struct DarkBackdropLifecycleObserver: UIViewControllerRepresentable {
+  let isEnabled: Bool
+
+  func makeUIViewController(context: Context) -> ObserverViewController {
+    ObserverViewController(isEnabled: isEnabled)
+  }
+
+  func updateUIViewController(_ uiViewController: ObserverViewController, context: Context) {
+    uiViewController.isEnabled = isEnabled
+    if uiViewController.viewIfLoaded?.window != nil, !uiViewController.isBeingDismissed {
+      TabBarChromeTheme.shared.isDarkBackdrop = isEnabled
+    }
+  }
+
+  final class ObserverViewController: UIViewController {
+    var isEnabled: Bool
+
+    init(isEnabled: Bool) {
+      self.isEnabled = isEnabled
+      super.init(nibName: nil, bundle: nil)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+      fatalError()
+    }
+
+    override func viewDidLoad() {
+      super.viewDidLoad()
+      view.backgroundColor = .clear
+      view.isUserInteractionEnabled = false
+    }
+
+    override func viewWillAppear(_ animated: Bool) {
+      super.viewWillAppear(animated)
+      if isEnabled {
+        TabBarChromeTheme.shared.isDarkBackdrop = true
+      }
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+      super.viewWillDisappear(animated)
+      TabBarChromeTheme.shared.isDarkBackdrop = false
+      transitionCoordinator?.notifyWhenInteractionChanges { [weak self] context in
+        guard let self, context.isCancelled, self.isEnabled else { return }
+        TabBarChromeTheme.shared.isDarkBackdrop = true
+      }
     }
   }
 }
