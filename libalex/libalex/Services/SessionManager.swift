@@ -235,6 +235,7 @@ extension SessionManager {
   }
 
   private func refreshProgress(itemID: String, episodeID: String? = nil) {
+    guard !LocalBook.isLocalImport(itemID) else { return }
     Task {
       do {
         let progressID = episodeID.map { "\(itemID)/\($0)" } ?? itemID
@@ -357,6 +358,12 @@ extension SessionManager {
   }
 
   private func uploadLocalSession(_ session: PlaybackSession) async throws {
+    if LocalBook.isLocalImport(session.libraryItemID) {
+      session.timeListening += session.pendingListeningTime
+      session.pendingListeningTime = 0
+      try session.save()
+      return
+    }
     try await audiobookshelf.progress.update(
       bookID: session.libraryItemID,
       currentTime: session.currentTime,

@@ -4,7 +4,7 @@ struct SkipRewindPreferencesView: View {
   @Environment(\.appTheme) var theme
   @ObservedObject private var preferences = UserPreferences.shared
 
-  private let skipPresets: [Double] = [10, 15, 30, 60, 90]
+  private let skipPresets: [Double] = [5, 10, 15, 30, 60, 90]
   private let pauseTicks: [Double] = [0, 1, 2, 5, 10, 30, 60, 120, 300, 600, 1800, 3600]
   private let rewindBounds: ClosedRange<Double> = 0...90
   private let interruptionOptions: [Double] = [0, 5, 10, 15, 30, 45, 60, 75, 90]
@@ -293,6 +293,8 @@ private struct SkipPresetCard: View {
       Text(verbatim: "\(Int(value))s")
         .font(.caption)
         .fontWeight(.semibold)
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
         .foregroundStyle(isSelected ? Color.white : Color.primary)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)

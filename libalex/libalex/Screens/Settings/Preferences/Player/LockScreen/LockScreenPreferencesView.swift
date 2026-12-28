@@ -197,7 +197,7 @@ private struct NowPlayingPreviewCard: View {
       return Image(systemName: forward ? "forward.end.fill" : "backward.end.fill")
     }
     let seconds = forward ? skipForwardSeconds : skipBackwardSeconds
-    let suffix = [10, 15, 30, 45, 60, 75, 90].contains(seconds) ? "\(seconds)" : "30"
+    let suffix = [5, 10, 15, 30, 45, 60, 75, 90].contains(seconds) ? "\(seconds)" : "30"
     return Image(systemName: forward ? "goforward.\(suffix)" : "gobackward.\(suffix)")
   }
 }

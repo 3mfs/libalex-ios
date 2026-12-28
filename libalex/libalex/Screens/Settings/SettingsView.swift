@@ -57,6 +57,16 @@ struct SettingsView: View {
           }
           .listRowBackground(theme.colors.background.card)
 
+          NavigationLink(value: "wifiTransfer") {
+            PreferenceRow(
+              systemImage: "wifi",
+              tint: .teal,
+              title: "Wi-Fi Transfer",
+              subtitle: "Upload files from a browser"
+            )
+          }
+          .listRowBackground(theme.colors.background.card)
+
           NavigationLink(value: "advanced") {
             PreferenceRow(
               systemImage: "slider.horizontal.3",
@@ -135,6 +145,8 @@ struct SettingsView: View {
           if let model = model.storagePreferences {
             StoragePreferencesView(model: model)
           }
+        case "wifiTransfer":
+          WiFiTransferView()
         default:
           EmptyView()
         }

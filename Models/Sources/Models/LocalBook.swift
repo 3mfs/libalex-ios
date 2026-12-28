@@ -4,6 +4,16 @@ import SwiftData
 
 @Model
 public final class LocalBook {
+  public static let localImportPrefix = "local-"
+
+  public static func isLocalImport(_ bookID: String) -> Bool {
+    bookID.hasPrefix(localImportPrefix)
+  }
+
+  public var isLocalImport: Bool {
+    Self.isLocalImport(bookID)
+  }
+
   @Attribute(.unique) public var bookID: String
   public var libraryID: String?
   public var title: String

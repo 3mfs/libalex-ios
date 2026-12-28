@@ -14,11 +14,13 @@ extension BookActionable {
   public func markAsFinished() async throws {
     try MediaProgress.markAsFinished(for: bookID)
 
-    try await Audiobookshelf.shared.progress.markAsFinished(bookID: bookID)
+    if !LocalBook.isLocalImport(bookID) {
+      try await Audiobookshelf.shared.progress.markAsFinished(bookID: bookID)
 
-    if UserPreferences.shared.removeDownloadOnCompletion {
-      if DownloadManager.shared.downloadStates[bookID] == .downloaded, PlayerManager.shared.current?.id != bookID {
-        removeDownload()
+      if UserPreferences.shared.removeDownloadOnCompletion {
+        if DownloadManager.shared.downloadStates[bookID] == .downloaded, PlayerManager.shared.current?.id != bookID {
+          removeDownload()
+        }
       }
     }
 
@@ -28,10 +30,12 @@ extension BookActionable {
   public func resetProgress() async throws {
     let progress = try MediaProgress.fetch(bookID: bookID)
 
-    if let progressID = progress?.id {
-      try await Audiobookshelf.shared.progress.reset(progressID: progressID)
-    } else if let apiProgress = try await Audiobookshelf.shared.progress.fetch(bookID: bookID) {
-      try await Audiobookshelf.shared.progress.reset(progressID: apiProgress.id)
+    if !LocalBook.isLocalImport(bookID) {
+      if let progressID = progress?.id {
+        try await Audiobookshelf.shared.progress.reset(progressID: progressID)
+      } else if let apiProgress = try await Audiobookshelf.shared.progress.fetch(bookID: bookID) {
+        try await Audiobookshelf.shared.progress.reset(progressID: apiProgress.id)
+      }
     }
 
     if let progress {

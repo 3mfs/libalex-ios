@@ -135,8 +135,8 @@
     "%lld%%" : {
       "shouldTranslate" : false
     },
-    "libalex" : {
-      "shouldTranslate" : false
+    "%lldch" : {
+
     },
     "Daily Goal" : {
       "localizations" : {
@@ -331,6 +331,9 @@
           }
         }
       }
+    },
+    "libalex" : {
+      "shouldTranslate" : false
     },
     "Listen now" : {
       "localizations" : {

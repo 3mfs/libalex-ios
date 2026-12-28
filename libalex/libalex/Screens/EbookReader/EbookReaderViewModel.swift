@@ -814,6 +814,8 @@ final class EbookReaderViewModel: EbookReaderView.Model {
     lastProgressUpdate = now
     hasUnsyncedProgress = false
 
+    guard !LocalBook.isLocalImport(bookID) else { return }
+
     Task {
       do {
         try await audiobookshelf.progress.update(
