@@ -1,4 +1,5 @@
 import API
+import LucidePlus
 import Models
 import NukeUI
 import Observation
@@ -139,10 +140,13 @@ struct WiFiTransferView: View {
     Section {
       VStack(alignment: .leading, spacing: 14) {
         HStack(spacing: 12) {
-          Image(systemName: model.isRunning ? "wifi" : "wifi.slash")
-            .font(.title3.weight(.semibold))
-            .foregroundStyle(model.isRunning ? Color.teal : Color.secondary)
-            .frame(width: 28)
+          LucideIcon(
+            model.isRunning ? LucideIconData.wifi : LucideIconData.wifiOff,
+            size: 22,
+            strokeWidth: 2
+          )
+          .foregroundStyle(model.isRunning ? Color.teal : Color.secondary)
+          .frame(width: 28)
 
           VStack(alignment: .leading, spacing: 2) {
             Text(statusTitle)
@@ -176,9 +180,11 @@ struct WiFiTransferView: View {
             Button {
               model.copyAddress()
             } label: {
-              Label(
+              LucideLabel(
                 model.copiedAddress ? "Copied" : "Copy",
-                systemImage: model.copiedAddress ? "checkmark" : "doc.on.doc"
+                icon: model.copiedAddress ? .check : .copy,
+                size: 13,
+                strokeWidth: 2
               )
               .font(.caption.weight(.semibold))
             }
@@ -268,7 +274,7 @@ struct WiFiTransferView: View {
             Button(role: .destructive) {
               model.deleteBook(book)
             } label: {
-              Label("Delete", systemImage: "trash")
+              LucideLabel("Delete", icon: .trash)
             }
           }
         }
@@ -304,9 +310,12 @@ struct WiFiTransferView: View {
       .fill(Color.primary.opacity(0.08))
       .frame(width: 40, height: 40)
       .overlay {
-        Image(systemName: book.mediaType.contains(.ebook) && book.tracks.isEmpty ? "book.closed" : "headphones")
-          .font(.caption)
-          .foregroundStyle(.secondary)
+        LucideIcon(
+          book.mediaType.contains(.ebook) && book.tracks.isEmpty ? LucideIconData.book : LucideIconData.headphones,
+          size: 16,
+          strokeWidth: 1.9
+        )
+        .foregroundStyle(.secondary)
       }
   }
 

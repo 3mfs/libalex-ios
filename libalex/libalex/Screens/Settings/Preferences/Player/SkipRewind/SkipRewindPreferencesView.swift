@@ -197,14 +197,16 @@ private struct SkipPresetCard: View {
     VStack(spacing: 20) {
       HStack {
         skipBadge(
-          systemImage: "gobackward.\(Int(backInterval))",
+          seconds: Int(backInterval),
+          forward: false,
           label: "Back",
           accessibilityLabel: "Skip backward",
           selection: $backInterval
         )
         Spacer()
         skipBadge(
-          systemImage: "goforward.\(Int(forwardInterval))",
+          seconds: Int(forwardInterval),
+          forward: true,
           label: "Forward",
           accessibilityLabel: "Skip forward",
           selection: $forwardInterval
@@ -221,7 +223,8 @@ private struct SkipPresetCard: View {
   }
 
   private func skipBadge(
-    systemImage: String,
+    seconds: Int,
+    forward: Bool,
     label: LocalizedStringKey,
     accessibilityLabel: LocalizedStringKey,
     selection: Binding<Double>
@@ -231,8 +234,7 @@ private struct SkipPresetCard: View {
         .fill(Color.accentColor.opacity(0.15))
         .frame(width: 64, height: 64)
         .overlay(
-          Image(systemName: systemImage)
-            .font(.system(size: 30, weight: .bold))
+          LucideSkipIcon(seconds: seconds, forward: forward, size: 36, strokeWidth: 2)
             .foregroundStyle(Color.accentColor)
         )
       Text(label)

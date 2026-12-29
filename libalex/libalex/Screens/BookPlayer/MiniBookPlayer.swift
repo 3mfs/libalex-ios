@@ -1,3 +1,4 @@
+import LucidePlus
 import SwiftUI
 
 @available(iOS 26.0, *)
@@ -36,14 +37,14 @@ struct MiniBookPlayer: View, Equatable {
       .contextMenu {
         if player.hasEbook {
           Button(action: player.onReadTapped) {
-            Label("Open Ebook", systemImage: "book")
+            LucideLabel("Open Ebook", icon: .bookOpen)
           }
         }
 
         Button {
           playerManager.clearCurrent()
         } label: {
-          Label("Stop", systemImage: "xmark.circle")
+          LucideLabel("Stop", icon: .circleX)
         }
       }
       .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -120,9 +121,12 @@ struct MiniBookPlayer: View, Equatable {
       }
       .accessibilityLabel("Speed")
 
-      controlButton(systemImage: "gobackward.\(Int(preferences.skipBackwardInterval))") {
+      Button {
         Haptics.impact(.light)
         player.onSkipBackwardTapped(seconds: preferences.skipBackwardInterval)
+      } label: {
+        LucideSkipIcon(seconds: Int(preferences.skipBackwardInterval), forward: false, size: 22, strokeWidth: 1.9)
+          .frame(width: 36, height: 36)
       }
       .accessibilityLabel("Skip backward \(Int(preferences.skipBackwardInterval)) seconds")
 
@@ -130,13 +134,16 @@ struct MiniBookPlayer: View, Equatable {
         .frame(width: 32, height: 32)
         .padding(.horizontal, 4)
 
-      controlButton(systemImage: "goforward.\(Int(preferences.skipForwardInterval))") {
+      Button {
         Haptics.impact(.light)
         player.onSkipForwardTapped(seconds: preferences.skipForwardInterval)
+      } label: {
+        LucideSkipIcon(seconds: Int(preferences.skipForwardInterval), forward: true, size: 22, strokeWidth: 1.9)
+          .frame(width: 36, height: 36)
       }
       .accessibilityLabel("Skip forward \(Int(preferences.skipForwardInterval)) seconds")
 
-      controlButton(systemImage: PlayerControl.timer.systemImage) {
+      controlButton(icon: PlayerControl.timer.lucideIcon) {
         Haptics.impact(.soft)
         player.timer.isPresented = true
       }
@@ -162,8 +169,7 @@ struct MiniBookPlayer: View, Equatable {
             .progressViewStyle(CircularProgressViewStyle(tint: .white))
             .scaleEffect(0.7)
         } else {
-          Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-            .font(.system(size: iconSize))
+          LucideIcon(player.isPlaying ? LucideIconData.pause : LucideIconData.play, size: iconSize, strokeWidth: 2.4)
             .foregroundColor(.white)
         }
       }
@@ -179,8 +185,7 @@ struct MiniBookPlayer: View, Equatable {
 
   private func readButton(iconSize: CGFloat, frameSize: CGFloat? = nil) -> some View {
     Button(action: player.onReadTapped) {
-      Image(systemName: "book")
-        .font(.system(size: iconSize))
+      LucideIcon(LucideIconData.bookOpen, size: iconSize + 2, strokeWidth: 2)
         .foregroundColor(.primary)
         .frame(width: frameSize, height: frameSize)
     }
@@ -192,8 +197,7 @@ struct MiniBookPlayer: View, Equatable {
     Button {
       player.isQueuePresented = true
     } label: {
-      Image(systemName: "list.bullet")
-        .font(.system(size: iconSize))
+      LucideIcon(LucideIconData.listMusic, size: iconSize + 2, strokeWidth: 2)
         .foregroundColor(playerManager.queue.isEmpty ? .secondary : .primary)
         .frame(width: frameSize, height: frameSize)
     }
@@ -201,10 +205,9 @@ struct MiniBookPlayer: View, Equatable {
     .accessibilityLabel("Queue")
   }
 
-  private func controlButton(systemImage: String, action: @escaping () -> Void) -> some View {
+  private func controlButton(icon: LucideIconData, action: @escaping () -> Void) -> some View {
     Button(action: action) {
-      Image(systemName: systemImage)
-        .font(.system(size: 18))
+      LucideIcon(icon, size: 19, strokeWidth: 1.9)
         .frame(width: 36, height: 36)
     }
   }
@@ -290,8 +293,7 @@ struct LegacyMiniBookPlayer: View {
                 .progressViewStyle(CircularProgressViewStyle(tint: .white))
                 .scaleEffect(0.7)
             } else {
-              Image(systemName: player.isPlaying ? "pause.fill" : "play.fill")
-                .font(.system(size: 16))
+              LucideIcon(player.isPlaying ? LucideIconData.pause : LucideIconData.play, size: 16, strokeWidth: 2.3)
                 .foregroundColor(.white)
             }
           }
@@ -302,8 +304,7 @@ struct LegacyMiniBookPlayer: View {
 
         if player.hasEbook {
           Button(action: player.onReadTapped) {
-            Image(systemName: "book")
-              .font(.system(size: 16))
+            LucideIcon(LucideIconData.bookOpen, size: 18, strokeWidth: 2)
               .foregroundColor(.primary)
           }
           .buttonStyle(.borderless)
@@ -314,8 +315,7 @@ struct LegacyMiniBookPlayer: View {
           Button {
             player.isQueuePresented = true
           } label: {
-            Image(systemName: "list.bullet")
-              .font(.system(size: 16))
+            LucideIcon(LucideIconData.listMusic, size: 18, strokeWidth: 2)
               .foregroundColor(.secondary)
           }
           .buttonStyle(.borderless)

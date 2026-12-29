@@ -1,4 +1,5 @@
 import Combine
+import LucidePlus
 import SwiftUI
 
 struct EbooksContent: View {
@@ -12,7 +13,7 @@ struct EbooksContent: View {
       ForEach(model.ebooks, id: \.filename) { ebook in
         Button(action: { model.onEbookTapped(ebook) }) {
           HStack {
-            Image(systemName: "book.closed.fill")
+            LucideIcon(LucideIconData.book, size: 18, strokeWidth: 1.9)
               .foregroundStyle(artPalette?.accent(for: colorScheme) ?? .accentColor)
 
             VStack(alignment: .leading, spacing: 4) {
@@ -35,8 +36,7 @@ struct EbooksContent: View {
 
             Spacer()
 
-            Image(systemName: "chevron.right")
-              .font(.caption)
+            LucideIcon(LucideIconData.chevronRight, size: 14, strokeWidth: 2)
               .foregroundColor(.secondary)
           }
           .padding(.vertical, 8)

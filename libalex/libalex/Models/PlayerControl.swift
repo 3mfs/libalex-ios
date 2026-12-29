@@ -1,4 +1,5 @@
 import Foundation
+import LucidePlus
 
 enum PlayerControl: String, CaseIterable, Identifiable, Codable {
   case speed
@@ -38,6 +39,20 @@ enum PlayerControl: String, CaseIterable, Identifiable, Codable {
     case .lock: "lock.fill"
     case .pageMatch: "camera.viewfinder"
     case .ebook: "book"
+    }
+  }
+
+  var lucideIcon: LucideIconData {
+    switch self {
+    case .speed: .gauge
+    case .timer: .moonStar
+    case .bookmarks: .bookmark
+    case .history: .clock
+    case .volume: .volume2
+    case .equalizer: .slidersHorizontal
+    case .lock: .lock
+    case .pageMatch: .scanText
+    case .ebook: .bookOpen
     }
   }
 

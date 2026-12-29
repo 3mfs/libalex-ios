@@ -1,6 +1,7 @@
 import Combine
 import Nuke
 import NukeUI
+import LucidePlus
 import SwiftUI
 
 struct EpisodePoster: View {
@@ -133,8 +134,7 @@ struct EpisodePoster: View {
         .background(.black.opacity(0.6), in: .capsule)
         .accessibilityLabel("Downloading…")
     case .downloaded:
-      Image(systemName: "arrow.down.circle.fill")
-        .font(isCompact ? .caption2 : .caption)
+      LucideIcon(LucideIconData.circleArrowDown, size: isCompact ? 11 : 13, strokeWidth: 2.1)
         .foregroundStyle(.white)
         .padding(.horizontal, 6)
         .padding(.vertical, 4)
@@ -147,7 +147,7 @@ struct EpisodePoster: View {
     HStack {
       Button(action: model.onPlayTapped) {
         HStack(spacing: 8) {
-          Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
+          LucideIcon(model.isPlaying ? LucideIconData.pause : LucideIconData.play, size: 13, strokeWidth: 2.3)
 
           if model.progress > 0 && model.progress < 1 {
             ProgressView(value: model.progress)
@@ -177,9 +177,7 @@ struct EpisodePoster: View {
       Menu {
         PodcastEpisodeContextMenu(model: model.contextMenu)
       } label: {
-        Image(systemName: "ellipsis")
-          .font(.body)
-          .fontWeight(.semibold)
+        LucideIcon(LucideIconData.ellipsis, size: 18, strokeWidth: 2.1)
           .foregroundStyle(.white.opacity(0.8))
           .frame(width: 32, height: 32)
           .contentShape(.rect)

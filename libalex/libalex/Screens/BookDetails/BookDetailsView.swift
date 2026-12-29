@@ -1,6 +1,7 @@
 import API
 import Combine
 import CoreNFC
+import LucidePlus
 import Models
 import Nuke
 import RichText
@@ -97,7 +98,7 @@ struct BookDetailsView: View {
           .environment(\.colorScheme, effectiveColorScheme)
       } else if let error = model.error {
         ContentUnavailableView {
-          Label("Unable to Load Book", systemImage: "exclamationmark.triangle")
+          LucideLabel("Unable to Load Book", icon: .triangleExclamationPoint, size: 22)
         } description: {
           Text(error)
         } actions: {
@@ -125,9 +126,9 @@ struct BookDetailsView: View {
           } label: {
             switch model.downloadState {
             case .notDownloaded:
-              Label("Download", systemImage: "arrow.down.circle")
+              LucideLabel("Download", icon: .circleArrowDown, size: 20, strokeWidth: 1.9)
             case .downloading:
-              Label("Cancel", systemImage: "stop.circle")
+              LucideLabel("Cancel", icon: .circleStop, size: 20, strokeWidth: 1.9)
             case .downloaded:
               EmptyView()
             }
@@ -144,62 +145,62 @@ struct BookDetailsView: View {
         Menu {
           if model.actions.contains(.editMetadata) {
             Button(action: model.onEditMetadataTapped) {
-              Label("Edit Metadata", systemImage: "pencil")
+              LucideLabel("Edit Metadata", icon: .pencil)
             }
           }
 
           if model.actions.contains(.addToCollection) {
             Button(action: { collectionSelector = .collections }) {
-              Label("Add to Collection", systemImage: "square.stack.3d.up.fill")
+              LucideLabel("Add to Collection", icon: .layers)
             }
           }
 
           Button(action: { collectionSelector = .playlists }) {
-            Label("Add to Playlist", systemImage: "text.badge.plus")
+            LucideLabel("Add to Playlist", icon: .listPlus)
           }
 
           if model.actions.contains(.viewBookmarks) {
             Button(action: { model.bookmarks?.isPresented = true }) {
-              Label("Your Bookmarks", systemImage: "bookmark.fill")
+              LucideLabel("Your Bookmarks", icon: .bookmark)
             }
           }
 
           Button(action: { model.onDownloadTapped() }) {
             switch model.downloadState {
             case .downloading:
-              Label("Cancel", systemImage: "stop.circle")
+              LucideLabel("Cancel", icon: .circleStop)
             case .downloaded:
-              Label("Remove Download", systemImage: "trash")
+              LucideLabel("Remove Download", icon: .trash)
             case .notDownloaded:
-              Label("Download", systemImage: "arrow.down.circle")
+              LucideLabel("Download", icon: .circleArrowDown)
             }
           }
 
           if model.actions.contains(.downloadToWatch) {
             Button(action: model.onDownloadToWatchTapped) {
-              Label("Download to Apple Watch", systemImage: "applewatch")
+              LucideLabel("Download to Apple Watch", icon: .watch)
             }
           }
 
           if model.actions.contains(.addToQueue) {
             Button(action: model.onAddToQueueTapped) {
-              Label("Add to Queue", systemImage: "text.badge.plus")
+              LucideLabel("Add to Queue", icon: .listPlus)
             }
           } else if model.actions.contains(.removeFromQueue) {
             Button(action: model.onRemoveFromQueueTapped) {
-              Label("Remove from Queue", systemImage: "text.badge.minus")
+              LucideLabel("Remove from Queue", icon: .listMinus)
             }
           }
 
           if model.actions.contains(.markAsFinished) {
             Button(action: model.onMarkFinishedTapped) {
-              Label("Mark as Finished", systemImage: "checkmark.shield")
+              LucideLabel("Mark as Finished", icon: .shieldCheck)
             }
           }
 
           if model.actions.contains(.resetProgress) {
             Button(action: model.onResetProgressTapped) {
-              Label("Reset Progress", systemImage: "arrow.counterclockwise")
+              LucideLabel("Reset Progress", icon: .rotateCcw)
             }
           }
 
@@ -211,11 +212,11 @@ struct BookDetailsView: View {
             Divider()
 
             Button(action: model.onWriteTagTapped) {
-              Label("Write NFC tag", systemImage: "sensor.tag.radiowaves.forward")
+              LucideLabel("Write NFC tag", icon: .nfc)
             }
           }
         } label: {
-          Label("More", systemImage: "ellipsis")
+          LucideLabel("More", icon: .ellipsis, size: 20, strokeWidth: 2)
         }
         .tint(.primary)
       }
@@ -606,23 +607,23 @@ struct BookDetailsView: View {
   @ViewBuilder
   private var leftCircleAction: some View {
     if model.metadata.isEbook {
-      circleGlassButton(systemImage: "book.fill", label: "Read", action: model.onReadTapped)
+      circleGlassButton(icon: .bookOpen, label: "Read", action: model.onReadTapped)
     } else if model.actions.contains(.viewBookmarks) {
-      circleGlassButton(systemImage: "bookmark.fill", label: "Your Bookmarks") {
+      circleGlassButton(icon: .bookmark, label: "Your Bookmarks") {
         model.bookmarks?.isPresented = true
       }
     } else if model.downloadState == .notDownloaded {
-      circleGlassButton(systemImage: "arrow.down", label: "Download", action: model.onDownloadTapped)
+      circleGlassButton(icon: .download, label: "Download", action: model.onDownloadTapped)
     }
   }
 
   @ViewBuilder
   private var rightCircleAction: some View {
     if model.actions.contains(.addToQueue) {
-      circleGlassButton(systemImage: "plus", label: "Add to Queue", action: model.onAddToQueueTapped)
+      circleGlassButton(icon: .plus, label: "Add to Queue", action: model.onAddToQueueTapped)
     } else if model.actions.contains(.removeFromQueue) {
       circleGlassButton(
-        systemImage: "checkmark",
+        icon: .check,
         label: "Remove from Queue",
         action: model.onRemoveFromQueueTapped
       )
@@ -630,13 +631,12 @@ struct BookDetailsView: View {
   }
 
   private func circleGlassButton(
-    systemImage: String,
+    icon lucideIcon: LucideIconData,
     label: LocalizedStringKey,
     action: @escaping () -> Void
   ) -> some View {
     Button(action: action) {
-      let icon = Image(systemName: systemImage)
-        .font(.body.weight(.semibold))
+      let icon = LucideIcon(lucideIcon, size: 20, strokeWidth: 2)
         .foregroundStyle(.primary)
         .frame(width: 48, height: 48)
 
@@ -660,8 +660,7 @@ struct BookDetailsView: View {
         Text(playButtonText)
           .font(.body.weight(.semibold))
       } icon: {
-        Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
-          .font(.subheadline.weight(.bold))
+        LucideIcon(model.isPlaying ? LucideIconData.pause : LucideIconData.play, size: 16, strokeWidth: 2.3)
       }
       .foregroundStyle(Color.black)
       .frame(minWidth: 168)
@@ -738,9 +737,9 @@ struct BookDetailsView: View {
           .tint(.black)
       }
     } else if case .downloading = model.downloadState {
-      Label("Downloading…", systemImage: "arrow.down.circle")
+      LucideLabel("Downloading…", icon: .circleArrowDown)
     } else {
-      Label("Download to Listen", systemImage: "arrow.down.circle")
+      LucideLabel("Download to Listen", icon: .circleArrowDown)
     }
   }
 
@@ -883,7 +882,7 @@ extension BookDetailsView {
       Divider()
 
       ShareLink(item: item, preview: sharePreview) {
-        Label("Open Book in…", systemImage: "square.and.arrow.up")
+        LucideLabel("Open Book in…", icon: .share)
       }
     } else if !model.shareItems.isEmpty {
       Divider()
@@ -891,11 +890,15 @@ extension BookDetailsView {
       Menu {
         ForEach(model.shareItems) { item in
           ShareLink(item: item, preview: sharePreview) {
-            Label(item.label, systemImage: item.icon)
+            if let lucide = AppSymbolMap.lucideIcon(for: item.icon) {
+              LucideLabel(item.label, icon: lucide)
+            } else {
+              Label(item.label, systemImage: item.icon)
+            }
           }
         }
       } label: {
-        Label("Open Book in…", systemImage: "square.and.arrow.up")
+        LucideLabel("Open Book in…", icon: .share)
       }
     }
   }
@@ -912,7 +915,7 @@ extension BookDetailsView {
           }
         }
       } label: {
-        Label("Send Ebook to", systemImage: "paperplane")
+        LucideLabel("Send Ebook to", icon: .send)
       }
     }
   }

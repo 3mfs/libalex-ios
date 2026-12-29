@@ -1,4 +1,5 @@
 import Combine
+import LucidePlus
 import SwiftUI
 
 struct ChaptersContent: View {
@@ -12,8 +13,7 @@ struct ChaptersContent: View {
       ForEach(model.chapters, id: \.id) { chapter in
         Button(action: { model.onChapterTapped(chapter) }) {
           HStack(spacing: 8) {
-            Image(systemName: chapterIcon(for: chapter.status))
-              .font(.caption)
+            LucideIcon(chapterIcon(for: chapter.status), size: 14, strokeWidth: 2)
               .foregroundColor(chapterColor(for: chapter.status))
               .frame(width: 16)
 
@@ -37,11 +37,11 @@ struct ChaptersContent: View {
     .bookPaneCard(variant: .secondary)
   }
 
-  private func chapterIcon(for status: Chapter.Status) -> String {
+  private func chapterIcon(for status: Chapter.Status) -> LucideIconData {
     switch status {
-    case .completed: "checkmark.circle.fill"
-    case .current: "play.circle.fill"
-    case .remaining: "circle"
+    case .completed: .circleCheck
+    case .current: .play
+    case .remaining: .circle
     }
   }
 

@@ -1,4 +1,5 @@
 import API
+import LucidePlus
 import SwiftData
 import SwiftUI
 
@@ -152,35 +153,49 @@ struct ContentView: View {
   @ViewBuilder
   private var modernTabView: some View {
     TabView(selection: tabSelection) {
-      Tab("Home", systemImage: "house", value: .home) {
+      Tab(value: .home) {
         HomePage(model: HomePageModel())
+      } label: {
+        LucideLabel("Home", icon: .house, size: 22, strokeWidth: 1.9)
       }
 
       if let current = libraries.current {
         if current.mediaType == .podcast {
-          Tab("Latest", systemImage: "list.bullet", value: .latest) {
+          Tab(value: .latest) {
             LatestView(model: latestModel)
+          } label: {
+            LucideLabel("Latest", icon: .list, size: 22, strokeWidth: 1.9)
           }
 
-          Tab("Library", systemImage: "antenna.radiowaves.left.and.right", value: .library) {
+          Tab(value: .library) {
             PodcastsRootPage(model: podcastsModel)
+          } label: {
+            LucideLabel("Library", icon: .radio, size: 22, strokeWidth: 1.9)
           }
         } else {
-          Tab("Library", systemImage: "books.vertical.fill", value: .library) {
+          Tab(value: .library) {
             LibraryRootPage(model: libraryModel)
+          } label: {
+            LucideLabel("Library", icon: .libraryBig, size: 22, strokeWidth: 1.9)
           }
 
-          Tab("Collections", systemImage: "square.stack.3d.up.fill", value: .collections) {
+          Tab(value: .collections) {
             CollectionsRootPage(model: collectionsModel)
+          } label: {
+            LucideLabel("Collections", icon: .layers, size: 22, strokeWidth: 1.9)
           }
         }
 
-        Tab("Downloads", systemImage: "arrow.down.circle.fill", value: .downloads) {
+        Tab(value: .downloads) {
           DownloadsRootPage()
+        } label: {
+          LucideLabel("Downloads", icon: .circleArrowDown, size: 22, strokeWidth: 1.9)
         }
 
-        Tab("Search", systemImage: "magnifyingglass", value: .search, role: .search) {
+        Tab(value: .search, role: .search) {
           SearchPage(model: SearchViewModel())
+        } label: {
+          LucideLabel("Search", icon: .search, size: 22, strokeWidth: 1.9)
         }
       }
     }
@@ -195,8 +210,7 @@ struct ContentView: View {
             .id(currentPlayer.id)
         } else {
           HStack(spacing: 12) {
-            Image(systemName: "book.circle")
-              .font(.title2)
+            LucideIcon(LucideIconData.bookHeadphones, size: 22, strokeWidth: 1.9)
 
             Text("Select a book to begin")
               .font(.subheadline)
@@ -217,7 +231,7 @@ struct ContentView: View {
         .padding(.bottom, 0.5)
         .safeAreaInset(edge: .bottom) { miniPlayer }
         .tabItem {
-          Image(systemName: "house")
+          Image.lucide(.house, size: 22, strokeWidth: 1.9)
           Text("Home")
         }
 
@@ -227,7 +241,7 @@ struct ContentView: View {
             .padding(.bottom, 0.5)
             .safeAreaInset(edge: .bottom) { miniPlayer }
             .tabItem {
-              Image(systemName: "clock")
+              Image.lucide(.clock, size: 22, strokeWidth: 1.9)
               Text("Latest")
             }
 
@@ -235,7 +249,7 @@ struct ContentView: View {
             .padding(.bottom, 0.5)
             .safeAreaInset(edge: .bottom) { miniPlayer }
             .tabItem {
-              Image(systemName: "antenna.radiowaves.left.and.right")
+              Image.lucide(.radio, size: 22, strokeWidth: 1.9)
               Text("Library")
             }
         } else {
@@ -243,7 +257,7 @@ struct ContentView: View {
             .padding(.bottom, 0.5)
             .safeAreaInset(edge: .bottom) { miniPlayer }
             .tabItem {
-              Image(systemName: "books.vertical.fill")
+              Image.lucide(.libraryBig, size: 22, strokeWidth: 1.9)
               Text("Library")
             }
 
@@ -251,7 +265,7 @@ struct ContentView: View {
             .padding(.bottom, 0.5)
             .safeAreaInset(edge: .bottom) { miniPlayer }
             .tabItem {
-              Image(systemName: "square.stack.3d.up.fill")
+              Image.lucide(.layers, size: 22, strokeWidth: 1.9)
               Text("Collections")
             }
         }
@@ -260,7 +274,7 @@ struct ContentView: View {
           .padding(.bottom, 0.5)
           .safeAreaInset(edge: .bottom) { miniPlayer }
           .tabItem {
-            Image(systemName: "arrow.down.circle.fill")
+            Image.lucide(.circleArrowDown, size: 22, strokeWidth: 1.9)
             Text("Downloads")
           }
       }

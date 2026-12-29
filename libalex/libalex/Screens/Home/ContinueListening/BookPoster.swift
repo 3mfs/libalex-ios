@@ -1,6 +1,7 @@
 import Combine
 import Nuke
 import NukeUI
+import LucidePlus
 import SwiftUI
 
 struct BookPoster: View {
@@ -128,7 +129,7 @@ struct BookPoster: View {
     .overlay(alignment: .top) {
       HStack {
         if book.hasEbook {
-          coverBadge(systemImage: "book.fill")
+          coverBadge(icon: .book)
         }
 
         Spacer()
@@ -136,7 +137,7 @@ struct BookPoster: View {
         if let downloadProgress = book.cover.downloadProgress {
           downloadProgressBadge(downloadProgress)
         } else if book.isDownloaded {
-          coverBadge(systemImage: "arrow.down.circle.fill")
+          coverBadge(icon: .circleArrowDown)
         }
       }
       .padding(8)
@@ -153,9 +154,8 @@ struct BookPoster: View {
       .accessibilityLabel("Downloading…")
   }
 
-  private func coverBadge(systemImage: String) -> some View {
-    Image(systemName: systemImage)
-      .font(isCompact ? .caption2 : .caption)
+  private func coverBadge(icon: LucideIconData) -> some View {
+    LucideIcon(icon, size: isCompact ? 11 : 13, strokeWidth: 2.1)
       .foregroundStyle(.white)
       .padding(.horizontal, 6)
       .padding(.vertical, 4)
@@ -166,7 +166,7 @@ struct BookPoster: View {
     HStack {
       Button(action: model.onPlayTapped) {
         HStack(spacing: 8) {
-          Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
+          LucideIcon(model.isPlaying ? LucideIconData.pause : LucideIconData.play, size: 13, strokeWidth: 2.3)
 
           if let progress = book.cover.progress, progress > 0, progress < 1 {
             ProgressView(value: progress)
@@ -197,9 +197,7 @@ struct BookPoster: View {
       Menu {
         contextMenuItems
       } label: {
-        Image(systemName: "ellipsis")
-          .font(.body)
-          .fontWeight(.semibold)
+        LucideIcon(LucideIconData.ellipsis, size: 18, strokeWidth: 2.1)
           .foregroundStyle(.white.opacity(0.8))
           .frame(width: 32, height: 32)
           .contentShape(.rect)

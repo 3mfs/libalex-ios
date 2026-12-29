@@ -1,3 +1,4 @@
+import LucidePlus
 import SwiftUI
 
 extension BookPlayer {
@@ -36,11 +37,11 @@ extension BookPlayer {
         )
         let remaining = Duration.seconds(seconds).formatted(.units(allowed: [.hours, .minutes, .seconds]))
         let accessibilityLabel = "Sleep timer: \(remaining) remaining"
-        badge(icon: "timer", text: Text(text), accessibilityLabel: accessibilityLabel)
+        badge(icon: .timer, text: Text(text), accessibilityLabel: accessibilityLabel)
       case .chapters(let count):
         let label = count > 1 ? "End of \(count) chapters" : "End of chapter"
         let accessibilityLabel = "Sleep timer: \(label)"
-        badge(icon: "timer", text: Text(label), accessibilityLabel: accessibilityLabel)
+        badge(icon: .timer, text: Text(label), accessibilityLabel: accessibilityLabel)
       case .atTime, .duration, .none:
         EmptyView()
       }
@@ -50,7 +51,7 @@ extension BookPlayer {
     private var alarmOverlay: some View {
       if case .atTime(let trigger) = model.timer.current {
         badge(
-          icon: "bell.fill",
+          icon: .bell,
           text: Text(
             timerInterval: min(Date(), trigger)...trigger,
             pauseTime: nil,
@@ -63,10 +64,10 @@ extension BookPlayer {
     }
 
     @ViewBuilder
-    private func badge(icon: String? = nil, text: Text, accessibilityLabel: String) -> some View {
+    private func badge(icon: LucideIconData? = nil, text: Text, accessibilityLabel: String) -> some View {
       let content = HStack(spacing: 4) {
         if let icon {
-          Image(systemName: icon)
+          LucideIcon(icon, size: 13, strokeWidth: 2.2)
         }
         text
       }

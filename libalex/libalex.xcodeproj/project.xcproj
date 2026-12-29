@@ -23,12 +23,6 @@
   "packages": [
     {
       "kind": "remote",
-      "repository": "https://github.com/RevenueCat/purchases-ios-spm.git",
-      "version": {
-        "version": "5.102.3",
-      },
-    }, {
-      "kind": "remote",
       "repository": "https://github.com/NuPlay/RichText.git",
       "version": {
         "version": "3.1.1",
@@ -94,39 +88,6 @@
       ],
     }, {
       "kind": "folder",
-      "path": "libalex Watch App",
-      "target-membership": [
-        "libalex Watch App",
-      ],
-      "membership-exceptions": [
-        {
-          "target": "libalex Watch App",
-          "exclusions": [
-            "Info.plist",
-          ],
-        },
-      ],
-    }, {
-      "kind": "folder",
-      "path": "libalexWatchWidget",
-      "target-membership": [
-        "libalexWatchWidgetExtension",
-      ],
-      "membership-exceptions": [
-        {
-          "target": "libalex Watch App",
-          "inclusions": [
-            "Complications/WatchComplicationEntry.swift",
-          ],
-        }, {
-          "target": "libalexWatchWidgetExtension",
-          "exclusions": [
-            "Info.plist",
-          ],
-        },
-      ],
-    }, {
-      "kind": "folder",
       "path": "libalexWidget",
       "target-membership": [
         "libalexWidgetExtension",
@@ -172,19 +133,8 @@
       "name": "Frameworks",
       "children": [
         { "path": "<SDK>/System/Library/Frameworks/StoreKit.framework", "target-membership": [ "libalex/frameworks" ] },
-        {
-          "path": "<SDK>/System/Library/Frameworks/WidgetKit.framework",
-          "target-membership": [
-            "libalexWidgetExtension/frameworks",
-            "libalexWatchWidgetExtension/frameworks",
-          ],
-        }, {
-          "path": "<SDK>/System/Library/Frameworks/SwiftUI.framework",
-          "target-membership": [
-            "libalexWidgetExtension/frameworks",
-            "libalexWatchWidgetExtension/frameworks",
-          ],
-        },
+        { "path": "<SDK>/System/Library/Frameworks/WidgetKit.framework", "target-membership": [ "libalexWidgetExtension/frameworks" ] },
+        { "path": "<SDK>/System/Library/Frameworks/SwiftUI.framework", "target-membership": [ "libalexWidgetExtension/frameworks" ] },
         { "path": "<SDK>/System/Library/Frameworks/TVServices.framework", "target-membership": [ "libalex TV TopShelf/frameworks" ] },
       ],
     }, {
@@ -200,9 +150,7 @@
       "name": "Products",
       "children": [
         { "path": "<PRODUCTS>/libalex.app", "id": "3FC8DC6E2E638F5E00A4B080", "type": "wrapper.application", "index": false },
-        { "path": "<PRODUCTS>/libalex Watch App.app", "id": "3FBEA0652E8CD49300976BA0", "type": "wrapper.application", "index": false, "target-membership": [ { "build-phase": "libalex/copy/Embed Watch Content", "platforms": [ "ios" ], "header-preservation": "remove-on-copy" } ] },
         { "path": "<PRODUCTS>/libalexWidgetExtension.appex", "id": "3F2D3BF32EBE711800D49AFF", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "libalex/copy/Embed Foundation Extensions", "platforms": [ "ios" ], "header-preservation": "remove-on-copy" } ] },
-        { "path": "<PRODUCTS>/libalexWatchWidgetExtension.appex", "id": "3F5A20502F6E656C00CFD89E", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "libalex Watch App/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
         { "path": "<PRODUCTS>/libalex TV.app", "id": "3FE5B94E2F870F9800D43D43", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/libalex TV TopShelf.appex", "id": "3F8E88EA306F6996005AEA26", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "libalex TV/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
         { "path": "<PRODUCTS>/libalexTests.xctest", "id": "3F9A11022F99000100000002", "type": "wrapper.cfbundle", "index": false },
@@ -217,7 +165,6 @@
       "product": "Products/libalex.app",
       "product-type": "application",
       "dependencies": [
-        { "target": "libalex Watch App", "platforms": [ "ios" ] },
         { "target": "libalexWidgetExtension", "platforms": [ "ios" ] },
       ],
       "build-phases": [
@@ -225,11 +172,6 @@
         "frameworks",
         "resources",
         {
-          "kind": "copy",
-          "name": "Embed Watch Content",
-          "bundle-base-path": "build-products-directory",
-          "relative-path": "$(CONTENTS_FOLDER_PATH)/Watch",
-        }, {
           "kind": "copy",
           "name": "Embed Foundation Extensions",
           "bundle-base-path": "plugins-directory",
@@ -240,7 +182,9 @@
           "input-paths": [
             "$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
           ],
-          "run-on-every-build": true,
+          "output-paths": [
+            "$(DERIVED_FILE_DIR)/set-build-number.stamp",
+          ],
           "shell": "/bin/sh",
           "script": [
             "if [ \"$CONFIGURATION\" = \"Release\" ]; then",
@@ -270,6 +214,7 @@
             "    ",
             "    echo \"Both apps updated to build: $TIMESTAMP\"",
             "fi",
+            "touch \"${DERIVED_FILE_DIR}/set-build-number.stamp\"",
             "",
           ],
         },
@@ -323,14 +268,6 @@
         }, {
           "package": "lucide-plus-swift",
           "product-name": "LucidePlus",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
-          "package": "purchases-ios-spm",
-          "product-name": "RevenueCat",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
-          "package": "purchases-ios-spm",
-          "product-name": "RevenueCatUI",
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "package": "swift-log",
@@ -397,46 +334,6 @@
         "TEST_TARGET_NAME": "libalex",
       },
     }, {
-      "name": "libalex Watch App",
-      "id": "3FBEA0642E8CD49300976BA0",
-      "product": "Products/libalex Watch App.app",
-      "product-type": "application",
-      "dependencies": [
-        "libalexWatchWidgetExtension",
-      ],
-      "build-phases": [
-        "compile-sources",
-        "frameworks",
-        "resources",
-        {
-          "kind": "copy",
-          "name": "Embed Foundation Extensions",
-          "bundle-base-path": "plugins-directory",
-        },
-      ],
-      "package-product-members": [
-        {
-          "product-name": "API",
-          "build-phase": { "build-phase": "frameworks" },
-        }, {
-          "product-name": "Models",
-          "build-phase": { "build-phase": "frameworks" },
-        },
-      ],
-      "build-settings": {
-        "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
-        "CLANG_ENABLE_OBJC_WEAK": "YES",
-        "CODE_SIGN_ENTITLEMENTS": "libalex Watch App/libalex Watch App.entitlements",
-        "ENABLE_PREVIEWS": "YES",
-        "INFOPLIST_FILE": "libalex Watch App/Info.plist",
-        "PRODUCT_BUNDLE_IDENTIFIER": "$(ORG_IDENTIFIER).libalex.watchkitapp",
-        "SDKROOT": "watchos",
-        "SKIP_INSTALL": "YES",
-        "SWIFT_DEFAULT_ACTOR_ISOLATION": "MainActor",
-        "TARGETED_DEVICE_FAMILY": "4",
-        "WATCHOS_DEPLOYMENT_TARGET": "10",
-      },
-    }, {
       "name": "libalexWidgetExtension",
       "id": "3F2D3BF22EBE711800D49AFF",
       "product": "Products/libalexWidgetExtension.appex",
@@ -464,27 +361,6 @@
         "PRODUCT_BUNDLE_IDENTIFIER": "$(ORG_IDENTIFIER).libalex.widget",
         "SKIP_INSTALL": "YES",
         "TARGETED_DEVICE_FAMILY": "1,2",
-      },
-    }, {
-      "name": "libalexWatchWidgetExtension",
-      "id": "3F5A204F2F6E656C00CFD89E",
-      "product": "Products/libalexWatchWidgetExtension.appex",
-      "product-type": "app-extension",
-      "build-phases": [
-        "compile-sources",
-        "frameworks",
-        "resources",
-      ],
-      "build-settings": {
-        "ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME": "WidgetBackground",
-        "CLANG_ENABLE_OBJC_WEAK": "YES",
-        "CODE_SIGN_ENTITLEMENTS": "libalexWatchWidget/libalexWatchWidgetExtension.entitlements",
-        "INFOPLIST_FILE": "libalexWatchWidget/Info.plist",
-        "PRODUCT_BUNDLE_IDENTIFIER": "$(ORG_IDENTIFIER).libalex.watchkitapp.libalexWatchWidget",
-        "SDKROOT": "watchos",
-        "SKIP_INSTALL": "YES",
-        "TARGETED_DEVICE_FAMILY": "4",
-        "WATCHOS_DEPLOYMENT_TARGET": "10",
       },
     }, {
       "name": "libalex TV",

@@ -1,3 +1,4 @@
+import LucidePlus
 import SwiftUI
 
 struct Chip: View {
@@ -22,9 +23,7 @@ struct Chip: View {
     if #available(iOS 26.0, *) {
       HStack(spacing: spacing) {
         if let icon {
-          Image(systemName: icon)
-            .accessibilityHidden(true)
-            .font(iconFont)
+          chipIcon(icon)
             .foregroundStyle(color)
         }
 
@@ -41,9 +40,7 @@ struct Chip: View {
     } else {
       HStack(spacing: spacing) {
         if let icon {
-          Image(systemName: icon)
-            .accessibilityHidden(true)
-            .font(iconFont)
+          chipIcon(icon)
         }
 
         Text(title)
@@ -61,6 +58,17 @@ struct Chip: View {
         Capsule()
           .stroke(color.opacity(0.3), lineWidth: 1)
       )
+    }
+  }
+
+  @ViewBuilder
+  private func chipIcon(_ systemImage: String) -> some View {
+    if let lucide = AppSymbolMap.lucideIcon(for: systemImage) {
+      LucideIcon(lucide, size: mode == .small ? 12 : 14, strokeWidth: 2)
+    } else {
+      Image(systemName: systemImage)
+        .accessibilityHidden(true)
+        .font(iconFont)
     }
   }
 

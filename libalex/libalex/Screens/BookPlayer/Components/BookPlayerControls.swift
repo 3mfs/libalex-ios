@@ -1,3 +1,4 @@
+import LucidePlus
 import SwiftUI
 
 struct BookPlayerControls: View {
@@ -27,7 +28,7 @@ struct BookPlayerControls: View {
           chapters.onPreviousChapterTapped()
         }) {
           smallGlassCircle(
-            systemImage: "backward.end",
+            icon: .skipBack,
             isDisabled: model.isLoading || !chapters.canGoPreviousChapter
           )
         }
@@ -41,8 +42,9 @@ struct BookPlayerControls: View {
         Haptics.impact(.light)
         model.onSkipBackwardTapped(seconds: preferences.skipBackwardInterval)
       }) {
-        mediumGlassCircle(
-          systemImage: "gobackward.\(Int(preferences.skipBackwardInterval))",
+        skipGlassCircle(
+          seconds: Int(preferences.skipBackwardInterval),
+          forward: false,
           isDisabled: model.isLoading
         )
       }
@@ -59,8 +61,7 @@ struct BookPlayerControls: View {
             ProgressView()
               .progressViewStyle(CircularProgressViewStyle(tint: .black))
           } else {
-            Image(systemName: model.isPlaying ? "pause.fill" : "play.fill")
-              .font(.system(size: 28, weight: .bold))
+            LucideIcon(model.isPlaying ? LucideIconData.pause : LucideIconData.play, size: 28, strokeWidth: 2.4)
               .foregroundColor(.black)
           }
         }
@@ -77,8 +78,9 @@ struct BookPlayerControls: View {
         Haptics.impact(.light)
         model.onSkipForwardTapped(seconds: preferences.skipForwardInterval)
       }) {
-        mediumGlassCircle(
-          systemImage: "goforward.\(Int(preferences.skipForwardInterval))",
+        skipGlassCircle(
+          seconds: Int(preferences.skipForwardInterval),
+          forward: true,
           isDisabled: model.isLoading
         )
       }
@@ -92,7 +94,7 @@ struct BookPlayerControls: View {
           chapters.onNextChapterTapped()
         }) {
           smallGlassCircle(
-            systemImage: "forward.end",
+            icon: .skipForward,
             isDisabled: model.isLoading || !chapters.canGoNextChapter
           )
         }
@@ -103,10 +105,8 @@ struct BookPlayerControls: View {
   }
 
   @ViewBuilder
-  private func mediumGlassCircle(systemImage: String, isDisabled: Bool) -> some View {
-    let icon = Image(systemName: systemImage)
-      .font(.system(size: 21, weight: .semibold))
-      .minimumScaleFactor(0.5)
+  private func skipGlassCircle(seconds: Int, forward: Bool, isDisabled: Bool) -> some View {
+    let icon = LucideSkipIcon(seconds: seconds, forward: forward, size: 25, strokeWidth: 1.9)
       .foregroundColor(isDisabled ? .white.opacity(0.35) : .white)
       .frame(width: 48, height: 48)
 
@@ -118,9 +118,8 @@ struct BookPlayerControls: View {
   }
 
   @ViewBuilder
-  private func smallGlassCircle(systemImage: String, isDisabled: Bool) -> some View {
-    let icon = Image(systemName: systemImage)
-      .font(.system(size: 15, weight: .semibold))
+  private func smallGlassCircle(icon lucideIcon: LucideIconData, isDisabled: Bool) -> some View {
+    let icon = LucideIcon(lucideIcon, size: 17, strokeWidth: 2)
       .foregroundColor(isDisabled ? .white.opacity(0.35) : .white)
       .frame(width: 38, height: 38)
 

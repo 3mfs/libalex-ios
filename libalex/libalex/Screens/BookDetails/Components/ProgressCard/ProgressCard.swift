@@ -1,4 +1,5 @@
 import Combine
+import LucidePlus
 import Models
 import SwiftUI
 
@@ -22,7 +23,7 @@ struct ProgressCard: View {
 
   private var progressRow: some View {
     HStack(spacing: 4) {
-      Image(systemName: "chart.line.uptrend.xyaxis")
+      LucideIcon(LucideIconData.trendingUp, size: 15, strokeWidth: 2)
         .foregroundStyle(.secondary)
         .accessibilityHidden(true)
 
@@ -45,7 +46,7 @@ struct ProgressCard: View {
 
   private var finishedRow: some View {
     HStack(spacing: 4) {
-      Image(systemName: "checkmark.circle.fill")
+      LucideIcon(LucideIconData.circleCheck, size: 15, strokeWidth: 2)
         .foregroundStyle(.green)
         .accessibilityHidden(true)
 
@@ -67,7 +68,7 @@ struct ProgressCard: View {
 
   private var startedRow: some View {
     HStack(spacing: 4) {
-      Image(systemName: "calendar")
+      LucideIcon(LucideIconData.calendar, size: 15, strokeWidth: 2)
         .foregroundStyle(.secondary)
         .accessibilityHidden(true)
 

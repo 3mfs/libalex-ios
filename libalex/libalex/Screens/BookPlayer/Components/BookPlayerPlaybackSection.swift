@@ -1,3 +1,4 @@
+import LucidePlus
 import MediaPlayer
 import SwiftUI
 
@@ -19,11 +20,11 @@ struct BookPlayerPlaybackSection: View {
 
   private var systemVolumeRow: some View {
     HStack(spacing: 12) {
-      Image(systemName: "speaker.fill")
+      LucideIcon(LucideIconData.volume, size: 14, strokeWidth: 2)
         .accessibilityHidden(true)
       SystemVolumeSlider()
         .frame(height: 32)
-      Image(systemName: "speaker.wave.3.fill")
+      LucideIcon(LucideIconData.volume2, size: 14, strokeWidth: 2)
         .accessibilityHidden(true)
     }
     .font(.footnote)

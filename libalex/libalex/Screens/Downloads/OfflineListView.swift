@@ -1,4 +1,5 @@
 import Combine
+import LucidePlus
 import SwiftUI
 
 struct OfflineListView: View {
@@ -42,7 +43,7 @@ struct OfflineListView: View {
           Toggle(
             isOn: Binding(get: { model.isGroupedBySeries }, set: { _ in model.onGroupSeriesToggled() })
           ) {
-            Label("Collapse Series", systemImage: "rectangle.stack")
+            LucideLabel("Collapse Series", icon: .layers)
           }
 
           Section("Sort By") {
@@ -51,9 +52,9 @@ struct OfflineListView: View {
                 model.onSortOrderTapped(order)
               } label: {
                 if model.sortOrder == order {
-                  Label(
-                    order.title,
-                    systemImage: order == .manual ? "checkmark" : model.ascending ? "chevron.up" : "chevron.down"
+                  LucideLabel(
+                    resource: order.title,
+                    icon: order == .manual ? .check : model.ascending ? .chevronUp : .chevronDown
                   )
                 } else {
                   Text(order.title)
@@ -62,7 +63,7 @@ struct OfflineListView: View {
             }
           }
         } label: {
-          Image(systemName: "arrow.up.arrow.down.circle")
+          Image.lucide(.arrowUpDown, size: 20, strokeWidth: 1.9)
         }
         .tint(.primary)
       }
@@ -85,19 +86,19 @@ struct OfflineListView: View {
               Button {
                 model.onMarkFinishedSelected()
               } label: {
-                Label("Mark Finished", systemImage: "checkmark.circle")
+                LucideLabel("Mark Finished", icon: .circleCheck)
               }
 
               Button {
                 model.onResetProgressSelected()
               } label: {
-                Label("Reset Progress", systemImage: "arrow.counterclockwise")
+                LucideLabel("Reset Progress", icon: .rotateCcw)
               }
 
               Button(role: .destructive) {
                 model.onDeleteSelected()
               } label: {
-                Label("Remove Downloads", systemImage: "trash")
+                LucideLabel("Remove Downloads", icon: .trash)
               }
               .tint(.red)
 
@@ -107,14 +108,13 @@ struct OfflineListView: View {
             Button {
               model.onSelectAllTapped()
             } label: {
-              Label(
+              LucideLabel(
                 model.selectedIDs.count == model.selectableCount ? "Unselect All" : "Select All",
-                systemImage: model.selectedIDs.count == model.selectableCount
-                  ? "circle" : "checkmark.circle"
+                icon: model.selectedIDs.count == model.selectableCount ? .circle : .circleCheck
               )
             }
           } label: {
-            Image(systemName: "ellipsis.circle")
+            Image.lucide(.ellipsis, size: 20, strokeWidth: 2)
           }
           .disabled(model.selectableCount == 0)
           .tint(.primary)

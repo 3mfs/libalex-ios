@@ -1,5 +1,6 @@
 import API
 import Combine
+import LucidePlus
 import PulseUI
 import SwiftData
 import SwiftUI
@@ -154,7 +155,7 @@ struct SettingsView: View {
       .toolbar {
         ToolbarItem(placement: .topBarTrailing) {
           Button(action: { dismiss() }) {
-            Label("Close", systemImage: "xmark")
+            LucideLabel("Close", icon: .x, size: 18, strokeWidth: 2)
           }
           .tint(.primary)
         }
@@ -177,8 +178,7 @@ struct SettingsView: View {
       HStack {
         PreferenceRow(systemImage: systemImage, tint: tint, title: title)
         Spacer()
-        Image(systemName: "arrow.up.forward")
-          .font(.caption)
+        LucideIcon(LucideIconData.arrowUpRight, size: 14, strokeWidth: 2)
           .foregroundStyle(.secondary)
           .accessibilityHidden(true)
       }

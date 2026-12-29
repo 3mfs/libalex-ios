@@ -1,5 +1,6 @@
 import API
 import Combine
+import LucidePlus
 import SwiftData
 import SwiftUI
 
@@ -112,7 +113,7 @@ struct HomePage: View {
         Button {
           showingSettings = true
         } label: {
-          Label("Settings", systemImage: "gear")
+          LucideLabel("Settings", icon: .settings, size: 20, strokeWidth: 1.9)
         }
         .tint(.primary)
       }
@@ -139,7 +140,7 @@ struct HomePage: View {
               Button {
                 showingServerDetails = false
               } label: {
-                Label("Close", systemImage: "xmark")
+                LucideLabel("Close", icon: .x, size: 18, strokeWidth: 2)
               }
               .tint(.primary)
             }
@@ -187,9 +188,12 @@ struct HomePage: View {
 
   private var emptyState: some View {
     VStack(spacing: 16) {
-      Image(systemName: authentication.servers.isEmpty ? "server.rack" : "headphones")
-        .font(.system(size: 60))
-        .foregroundColor(.gray.opacity(0.6))
+      LucideIcon(
+        authentication.servers.isEmpty ? LucideIconData.server : LucideIconData.headphones,
+        size: 60,
+        strokeWidth: 1.5
+      )
+      .foregroundColor(.gray.opacity(0.6))
 
       if authentication.servers.isEmpty {
         Text("No Server Connected")
@@ -251,8 +255,7 @@ struct HomePage: View {
 
             Spacer()
 
-            Image(systemName: "chevron.right")
-              .font(.body)
+            LucideIcon(LucideIconData.chevronRight, size: 18, strokeWidth: 2)
               .foregroundColor(.secondary)
           }
           .padding(.horizontal)
@@ -326,7 +329,7 @@ struct HomePage: View {
             } label: {
               HStack(spacing: 4) {
                 Text("See All")
-                Image(systemName: "chevron.right")
+                LucideIcon(LucideIconData.chevronRight, size: 14, strokeWidth: 2)
               }
               .font(.subheadline.weight(.medium))
               .foregroundStyle(.secondary)
@@ -437,7 +440,7 @@ extension HomePage {
               Button {
                 model.onLibrarySelected(library.id)
               } label: {
-                Label(library.name, systemImage: "checkmark")
+                LucideLabel(verbatim: library.name, icon: .check)
               }
             } else {
               Button {
@@ -455,14 +458,14 @@ extension HomePage {
           Button {
             showingServerDetails = true
           } label: {
-            Label("Server Details", systemImage: "info.circle")
+            LucideLabel("Server Details", icon: .info)
           }
         }
 
         Button {
           showingServerList = true
         } label: {
-          Label("Manage Servers", systemImage: "server.rack")
+          LucideLabel("Manage Servers", icon: .server)
         }
       } label: {
         HStack(spacing: 4) {

@@ -1,5 +1,6 @@
 import API
 import Combine
+import LucidePlus
 import SwiftUI
 
 struct LibraryPage: View {
@@ -75,10 +76,11 @@ struct LibraryPage: View {
           Button {
             model.onFilterButtonTapped()
           } label: {
-            Label(
-              model.filters?.selectedFilter?.title ?? "All",
-              systemImage: model.filters?.selectedFilter?.title == nil
-                ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
+            LucideLabel(
+              verbatim: model.filters?.selectedFilter?.title ?? String(localized: "All"),
+              icon: .listFilter,
+              size: 20,
+              strokeWidth: model.filters?.selectedFilter?.title == nil ? 1.9 : 2.3
             )
           }
           .tint(.primary)
@@ -93,7 +95,7 @@ struct LibraryPage: View {
             ),
             action: model.onDownloadAllTapped
           ) {
-            Label("Download All", systemImage: "arrow.down.circle")
+            LucideLabel("Download All", icon: .circleArrowDown, size: 20, strokeWidth: 1.9)
           }
           .tint(.primary)
         }
@@ -115,7 +117,7 @@ struct LibraryPage: View {
               }
             )
           ) {
-            Label("Grid View", systemImage: "square.grid.2x2")
+            LucideLabel("Grid View", icon: .layoutGrid)
           }
 
           Toggle(
@@ -128,7 +130,7 @@ struct LibraryPage: View {
               }
             )
           ) {
-            Label("List View", systemImage: "rectangle.grid.1x2")
+            LucideLabel("List View", icon: .rows2)
           }
 
           if !model.sortOptions.isEmpty {
@@ -137,11 +139,9 @@ struct LibraryPage: View {
             Menu("Sort By") {
               ForEach(model.sortOptions, id: \.self) { sortBy in
                 if model.currentSort == sortBy {
-                  Button(
-                    sortBy.displayTitle,
-                    systemImage: model.ascending ? "chevron.up" : "chevron.down",
-                    action: { model.onSortOptionTapped(sortBy) }
-                  )
+                  Button(action: { model.onSortOptionTapped(sortBy) }) {
+                    LucideLabel(resource: sortBy.displayTitle, icon: model.ascending ? .chevronUp : .chevronDown)
+                  }
                 } else {
                   Button(sortBy.displayTitle, action: { model.onSortOptionTapped(sortBy) })
                 }
@@ -153,10 +153,9 @@ struct LibraryPage: View {
             Divider()
 
             Button(action: model.onSelectAllTapped) {
-              Label(
+              LucideLabel(
                 model.selectedIDs.count == model.selectableCount ? "Unselect All" : "Select All",
-                systemImage: model.selectedIDs.count == model.selectableCount
-                  ? "circle" : "checkmark.circle"
+                icon: model.selectedIDs.count == model.selectableCount ? .circle : .circleCheck
               )
             }
 
@@ -165,13 +164,13 @@ struct LibraryPage: View {
 
               if model.actions.contains(.addToCollection) {
                 Button(action: { model.onAddSelectionTapped(mode: .collections) }) {
-                  Label("Add to Collection", systemImage: "square.stack.3d.up")
+                  LucideLabel("Add to Collection", icon: .layers)
                 }
               }
 
               if model.actions.contains(.addToPlaylist) {
                 Button(action: { model.onAddSelectionTapped(mode: .playlists) }) {
-                  Label("Add to Playlist", systemImage: "music.note.list")
+                  LucideLabel("Add to Playlist", icon: .listMusic)
                 }
               }
             }
@@ -182,7 +181,7 @@ struct LibraryPage: View {
               Divider()
 
               Button(action: { model.onSelectTapped() }) {
-                Label("Select", systemImage: "checkmark.circle")
+                LucideLabel("Select", icon: .circleCheck)
               }
             }
 
@@ -190,7 +189,7 @@ struct LibraryPage: View {
               Divider()
 
               Toggle(isOn: $preferences.collapseSeriesInLibrary) {
-                Label("Collapse Series", systemImage: "rectangle.stack")
+                LucideLabel("Collapse Series", icon: .layers)
               }
               .onChange(of: preferences.collapseSeriesInLibrary) { _, _ in
                 model.onCollapseSeriesToggled()
@@ -204,32 +203,23 @@ struct LibraryPage: View {
 
           if showsPlayAction {
             Button(action: hasSelection ? model.onPlaySelectedTapped : model.onPlayAllTapped) {
-              Label(hasSelection ? "Play Selected" : "Play All", systemImage: "play.fill")
+              LucideLabel(hasSelection ? "Play Selected" : "Play All", icon: .play)
             }
 
             Button(action: model.onAddToQueueTapped) {
-              Label(
-                hasSelection ? "Queue Selected" : "Queue All",
-                systemImage: "text.badge.plus"
-              )
+              LucideLabel(hasSelection ? "Queue Selected" : "Queue All", icon: .listPlus)
             }
           }
 
           if model.actions.contains(.resetProgress) {
             Button(action: model.onResetAllProgressTapped) {
-              Label(
-                hasSelection ? "Reset Selected Progress" : "Reset All Progress",
-                systemImage: "arrow.counterclockwise"
-              )
+              LucideLabel(hasSelection ? "Reset Selected Progress" : "Reset All Progress", icon: .rotateCcw)
             }
           }
 
           if model.actions.contains(.markAsFinished) {
             Button(action: model.onMarkAllFinishedTapped) {
-              Label(
-                hasSelection ? "Mark Selected as Finished" : "Mark All as Finished",
-                systemImage: "checkmark.shield"
-              )
+              LucideLabel(hasSelection ? "Mark Selected as Finished" : "Mark All as Finished", icon: .shieldCheck)
             }
           }
 
@@ -237,11 +227,11 @@ struct LibraryPage: View {
             Divider()
 
             Button(action: model.onScanLibraryTapped) {
-              Label("Scan Library", systemImage: "arrow.triangle.2.circlepath")
+              LucideLabel("Scan Library", icon: .refreshCw)
             }
           }
         } label: {
-          Image(systemName: "ellipsis")
+          Image.lucide(.ellipsis, size: 20, strokeWidth: 2)
         }
         .queueChoiceDialog($model.queueChoice, onSelect: model.onQueueChoiceSelected)
         .tint(.primary)

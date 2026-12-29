@@ -1,5 +1,6 @@
 import Charts
 import Combine
+import LucidePlus
 import SwiftUI
 
 struct ListeningStatsCard: View {
@@ -19,8 +20,7 @@ struct ListeningStatsCard: View {
 
           Spacer()
 
-          Image(systemName: "chevron.right")
-            .font(.body)
+          LucideIcon(LucideIconData.chevronRight, size: 18, strokeWidth: 2)
             .foregroundColor(.secondary)
         }
 
@@ -127,12 +127,18 @@ struct ListeningStatsCard: View {
 
   private func statRow(icon: String, iconColor: Color, value: String, label: LocalizedStringResource) -> some View {
     HStack(spacing: 10) {
-      Image(systemName: icon)
-        .font(.footnote)
-        .foregroundStyle(iconColor)
-        .frame(width: 28, height: 28)
-        .background(iconColor.opacity(0.12))
-        .clipShape(.rect(cornerRadius: 8))
+      Group {
+        if let lucide = AppSymbolMap.lucideIcon(for: icon) {
+          LucideIcon(lucide, size: 15, strokeWidth: 2)
+        } else {
+          Image(systemName: icon)
+            .font(.footnote)
+        }
+      }
+      .foregroundStyle(iconColor)
+      .frame(width: 28, height: 28)
+      .background(iconColor.opacity(0.12))
+      .clipShape(.rect(cornerRadius: 8))
 
       VStack(alignment: .leading, spacing: 0) {
         Text(verbatim: value)
@@ -181,8 +187,7 @@ struct ListeningStatsCard: View {
             .fontWeight(.bold)
             .foregroundColor(.orange)
 
-          Image(systemName: "flame.fill")
-            .font(.callout)
+          LucideIcon(LucideIconData.flame, size: 16, strokeWidth: 2)
             .foregroundColor(.orange)
             .frame(height: 16)
         }

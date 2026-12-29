@@ -1,3 +1,4 @@
+import LucidePlus
 import SwiftUI
 
 struct MetadataSection: View {
@@ -6,7 +7,7 @@ struct MetadataSection: View {
 
   private struct MetadataRow: Identifiable {
     let id: String
-    let icon: String
+    let icon: LucideIconData
     let label: LocalizedStringKey
     let value: String
   }
@@ -14,26 +15,26 @@ struct MetadataSection: View {
   private var rows: [MetadataRow] {
     var result: [MetadataRow] = []
     if let duration = model.durationText {
-      result.append(MetadataRow(id: "duration", icon: "clock", label: "Duration", value: duration))
+      result.append(MetadataRow(id: "duration", icon: .clock, label: "Duration", value: duration))
     }
     if let size = model.size {
-      result.append(MetadataRow(id: "size", icon: "internaldrive", label: "Size", value: size))
+      result.append(MetadataRow(id: "size", icon: .hardDrive, label: "Size", value: size))
     }
     if let publishedYear = model.publishedYear {
-      result.append(MetadataRow(id: "published", icon: "calendar", label: "Published", value: publishedYear))
+      result.append(MetadataRow(id: "published", icon: .calendar, label: "Published", value: publishedYear))
     }
     if let publisher = model.publisher {
-      result.append(MetadataRow(id: "publisher", icon: "building.2", label: "Publisher", value: publisher))
+      result.append(MetadataRow(id: "publisher", icon: .building, label: "Publisher", value: publisher))
     }
     if let language = model.language {
-      result.append(MetadataRow(id: "language", icon: "globe", label: "Language", value: language))
+      result.append(MetadataRow(id: "language", icon: .globe, label: "Language", value: language))
     }
     if let bitrate = model.bitrate {
-      result.append(MetadataRow(id: "bitrate", icon: "speedometer", label: "Bitrate", value: bitrate))
+      result.append(MetadataRow(id: "bitrate", icon: .gauge, label: "Bitrate", value: bitrate))
     }
     if let narrationSize = model.narrationSize {
       result.append(
-        MetadataRow(id: "narration", icon: "waveform", label: "Narration", value: "Included (\(narrationSize))")
+        MetadataRow(id: "narration", icon: .audioWaveform, label: "Narration", value: "Included (\(narrationSize))")
       )
     }
     return result
@@ -48,7 +49,7 @@ struct MetadataSection: View {
         VStack(alignment: .leading, spacing: 0) {
           ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
             HStack(spacing: 10) {
-              Image(systemName: row.icon)
+              LucideIcon(row.icon, size: 15, strokeWidth: 1.9)
                 .foregroundStyle(.secondary)
                 .frame(width: 18)
                 .accessibilityHidden(true)

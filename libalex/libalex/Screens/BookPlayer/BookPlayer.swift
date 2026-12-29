@@ -1,6 +1,7 @@
 import API
 import AVKit
 import Combine
+import LucidePlus
 import SwiftData
 import SwiftUI
 
@@ -89,14 +90,12 @@ struct BookPlayer: View {
       .task(id: model.id) { model.onAppear() }
       .toolbar {
         ToolbarItem(placement: .topBarLeading) {
-          Button(
-            "Minify",
-            systemImage: "chevron.down",
-            action: {
-              playerManager.hideFullPlayer()
-              dismiss()
-            }
-          )
+          Button(action: {
+            playerManager.hideFullPlayer()
+            dismiss()
+          }) {
+            LucideLabel("Minify", icon: .chevronDown, size: 20, strokeWidth: 2.1)
+          }
           .tint(.primary)
         }
 
@@ -115,11 +114,11 @@ struct BookPlayer: View {
           Menu {
             if let podcastID = model.podcastID {
               NavigationLink(value: NavigationDestination.podcast(id: podcastID)) {
-                Label("Podcast Details", systemImage: "mic")
+                LucideLabel("Podcast Details", icon: .mic)
               }
             } else {
               NavigationLink(value: NavigationDestination.book(id: model.id)) {
-                Label("Book Details", systemImage: "book")
+                LucideLabel("Book Details", icon: .book)
               }
             }
 
@@ -127,76 +126,76 @@ struct BookPlayer: View {
               model.downloadState == .notDownloaded
             {
               Button(action: { model.onDownloadTapped() }) {
-                Label("Download", systemImage: "icloud.and.arrow.down")
+                LucideLabel("Download", icon: .cloudDownload)
               }
             }
 
             let disabledControls = Set(PlayerControl.allCases).subtracting(preferences.playerControls)
             if disabledControls.contains(.speed) {
               Button(action: { model.speed.isPresented = true }) {
-                Label(PlayerControl.speed.displayName, systemImage: PlayerControl.speed.systemImage)
+                LucideLabel(resource: PlayerControl.speed.displayName, icon: PlayerControl.speed.lucideIcon)
               }
             }
             if disabledControls.contains(.timer) {
               Button(action: { model.timer.isPresented = true }) {
-                Label(PlayerControl.timer.displayName, systemImage: PlayerControl.timer.systemImage)
+                LucideLabel(resource: PlayerControl.timer.displayName, icon: PlayerControl.timer.lucideIcon)
               }
             }
             if disabledControls.contains(.bookmarks), model.bookmarks != nil {
               Button(action: { model.onBookmarksTapped() }) {
-                Label(PlayerControl.bookmarks.displayName, systemImage: PlayerControl.bookmarks.systemImage)
+                LucideLabel(resource: PlayerControl.bookmarks.displayName, icon: PlayerControl.bookmarks.lucideIcon)
               }
             }
             if disabledControls.contains(.history), model.history != nil {
               Button(action: { model.onHistoryTapped() }) {
-                Label(PlayerControl.history.displayName, systemImage: PlayerControl.history.systemImage)
+                LucideLabel(resource: PlayerControl.history.displayName, icon: PlayerControl.history.lucideIcon)
               }
             }
             if disabledControls.contains(.volume) {
               Button(action: { model.volume.isPresented = true }) {
-                Label(PlayerControl.volume.displayName, systemImage: PlayerControl.volume.systemImage)
+                LucideLabel(resource: PlayerControl.volume.displayName, icon: PlayerControl.volume.lucideIcon)
               }
             }
 
             if disabledControls.contains(.equalizer) {
               Button(action: { model.equalizer.isPresented = true }) {
-                Label(PlayerControl.equalizer.displayName, systemImage: PlayerControl.equalizer.systemImage)
+                LucideLabel(resource: PlayerControl.equalizer.displayName, icon: PlayerControl.equalizer.lucideIcon)
               }
             }
 
             if model.isLocked {
               Button(action: { model.onUnlockTapped() }) {
-                Label("Unlock", systemImage: "lock.open.fill")
+                LucideLabel("Unlock", icon: .lockOpen)
               }
             } else if disabledControls.contains(.lock) {
               Button(action: { model.onLockTapped() }) {
-                Label(PlayerControl.lock.displayName, systemImage: PlayerControl.lock.systemImage)
+                LucideLabel(resource: PlayerControl.lock.displayName, icon: PlayerControl.lock.lucideIcon)
               }
             }
 
             Button(action: { model.isQueuePresented = true }) {
-              Label("Queue", systemImage: "list.bullet")
+              LucideLabel("Queue", icon: .listMusic)
             }
 
             if model.supportsPageMatch, disabledControls.contains(.pageMatch) {
               Button(action: { model.onPageMatchTapped() }) {
-                Label(PlayerControl.pageMatch.displayName, systemImage: PlayerControl.pageMatch.systemImage)
+                LucideLabel(resource: PlayerControl.pageMatch.displayName, icon: PlayerControl.pageMatch.lucideIcon)
               }
             }
 
             if model.hasEbook, disabledControls.contains(.ebook) {
               Button(action: { model.onReadTapped() }) {
-                Label(PlayerControl.ebook.displayName, systemImage: PlayerControl.ebook.systemImage)
+                LucideLabel(resource: PlayerControl.ebook.displayName, icon: PlayerControl.ebook.lucideIcon)
               }
             }
 
             Divider()
 
             Button(action: { model.isSettingsPresented = true }) {
-              Label("Player Settings", systemImage: "gearshape")
+              LucideLabel("Player Settings", icon: .settings)
             }
           } label: {
-            Label("More", systemImage: "ellipsis")
+            LucideLabel("More", icon: .ellipsis, size: 20, strokeWidth: 2)
           }
           .tint(.primary)
         }
@@ -262,7 +261,9 @@ struct BookPlayer: View {
         PlayerPreferencesView()
           .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-              Button("Close", systemImage: "xmark", action: { model.isSettingsPresented = false })
+              Button(action: { model.isSettingsPresented = false }) {
+                LucideLabel("Close", icon: .x, size: 18, strokeWidth: 2)
+              }
                 .tint(.primary)
             }
           }
@@ -406,8 +407,7 @@ struct BookPlayer: View {
         chapters.isPresented = true
       }) {
         let pill = HStack(spacing: 8) {
-          Image(systemName: "list.bullet")
-            .font(.caption.weight(.semibold))
+          LucideIcon(LucideIconData.list, size: 14, strokeWidth: 2)
             .foregroundColor(.white.opacity(0.75))
           Marquee {
             Text(chapter.title)
@@ -415,8 +415,7 @@ struct BookPlayer: View {
               .font(.subheadline.weight(.semibold))
           }
           .id(chapter.title)
-          Image(systemName: "chevron.up.chevron.down")
-            .font(.caption2.weight(.semibold))
+          LucideIcon(LucideIconData.chevronsUpDown, size: 13, strokeWidth: 2)
             .foregroundColor(.white.opacity(0.6))
         }
         .padding(.horizontal, 14)
@@ -447,7 +446,7 @@ struct BookPlayer: View {
       Spacer()
 
       let pill = HStack(spacing: 6) {
-        Image(systemName: "lock.fill")
+        LucideIcon(LucideIconData.lock, size: 14, strokeWidth: 2.2)
         Text("Hold to unlock")
       }
       .font(.footnote)

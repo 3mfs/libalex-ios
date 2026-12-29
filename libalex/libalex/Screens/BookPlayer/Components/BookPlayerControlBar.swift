@@ -1,3 +1,4 @@
+import LucidePlus
 import SwiftUI
 
 struct BookPlayerControlBar: View {
@@ -92,9 +93,9 @@ extension BookPlayer {
       self.icon = icon()
     }
 
-    init(control: PlayerControl, action: @escaping () -> Void) where Icon == Image {
+    init(control: PlayerControl, action: @escaping () -> Void) where Icon == LucideIcon {
       self.init(control: control, action: action) {
-        Image(systemName: control.systemImage)
+        LucideIcon(control.lucideIcon, size: 20, strokeWidth: 1.9)
       }
     }
 
