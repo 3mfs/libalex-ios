@@ -417,7 +417,52 @@ public final class BooksService: @unchecked Sendable {
       method: .get,
       query: ["path": relPath]
     )
-    let chaptersResponse = try? await networkService.send(chaptersRequest).value
+    let itemRequest = NetworkRequest<AudioSiloBook>(
+      path: "/api/v1/libraries/\(libraryID)/item",
+      method: .get,
+      query: ["path": relPath]
+    )
+    async let chaptersTask = try? networkService.send(chaptersRequest).value
+    async let itemTask = try? networkService.send(itemRequest).value
+    let (chaptersResponse, itemResponse) = await (chaptersTask, itemTask)
+
+    if let itemResponse {
+      let stored = cacheLock.withLock { () -> AudioSiloBook in
+        let existingCoverVersion = audioSiloBooks[bookID]?.coverVersion
+        let effectiveCoverVersion =
+          (itemResponse.coverVersion?.isEmpty == false) ? itemResponse.coverVersion : existingCoverVersion
+        let merged = AudioSiloBook(
+          libraryId: itemResponse.libraryId,
+          relPath: itemResponse.relPath,
+          isFolder: itemResponse.isFolder,
+          title: itemResponse.title,
+          author: itemResponse.author,
+          series: itemResponse.series,
+          seriesIndex: itemResponse.seriesIndex,
+          seriesList: itemResponse.seriesList,
+          narrator: itemResponse.narrator,
+          duration: itemResponse.duration,
+          size: itemResponse.size,
+          addedAt: itemResponse.addedAt,
+          genres: itemResponse.genres,
+          coverVersion: effectiveCoverVersion,
+          subtitle: itemResponse.subtitle,
+          published: itemResponse.published,
+          publisher: itemResponse.publisher,
+          language: itemResponse.language,
+          description: itemResponse.description,
+          abridged: itemResponse.abridged,
+          tags: itemResponse.tags,
+          asin: itemResponse.asin,
+          isbn: itemResponse.isbn,
+          format: itemResponse.format,
+          codec: itemResponse.codec
+        )
+        audioSiloBooks[bookID] = merged
+        return merged
+      }
+      return mapAudioSiloBook(stored, bookID: bookID, chaptersResponse: chaptersResponse)
+    }
 
     if let cached = cacheLock.withLock({ audioSiloBooks[bookID] }) {
       return mapAudioSiloBook(cached, bookID: bookID, chaptersResponse: chaptersResponse)
@@ -551,17 +596,61 @@ public final class BooksService: @unchecked Sendable {
       ? nil
       : [Book.Media.Author(id: remote.author, name: remote.author)]
 
-    let narratorsList: [String]? = remote.narrator.isEmpty ? nil : [remote.narrator]
+    let splitNarrators = remote.narrator
+      .split(separator: ",")
+      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+      .filter { !$0.isEmpty }
+    let narratorsList: [String]? = splitNarrators.isEmpty ? nil : splitNarrators
+
+    let trimmedPublished = remote.published.trimmingCharacters(in: .whitespacesAndNewlines)
+    let publishedYear: String?
+    if trimmedPublished.isEmpty {
+      publishedYear = nil
+    } else if trimmedPublished.count >= 4 && trimmedPublished.prefix(4).allSatisfy({ $0.isASCII && $0.isNumber }) {
+      publishedYear = String(trimmedPublished.prefix(4))
+    } else {
+      publishedYear = trimmedPublished
+    }
+
+    let trimmedFormat = remote.format.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+    let trimmedCodec = remote.codec.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+    let audioFormat: String?
+    if !trimmedFormat.isEmpty && !trimmedCodec.isEmpty && trimmedFormat != trimmedCodec {
+      audioFormat = "\(trimmedFormat) · \(trimmedCodec)"
+    } else if !trimmedFormat.isEmpty {
+      audioFormat = trimmedFormat
+    } else if !trimmedCodec.isEmpty {
+      audioFormat = trimmedCodec
+    } else {
+      audioFormat = nil
+    }
+
+    let trimmedSubtitle = remote.subtitle.trimmingCharacters(in: .whitespacesAndNewlines)
+    let trimmedPublisher = remote.publisher.trimmingCharacters(in: .whitespacesAndNewlines)
+    let trimmedLanguage = remote.language.trimmingCharacters(in: .whitespacesAndNewlines)
+    let trimmedDescription = remote.description.trimmingCharacters(in: .whitespacesAndNewlines)
+    let trimmedASIN = remote.asin.trimmingCharacters(in: .whitespacesAndNewlines)
+    let trimmedISBN = remote.isbn.trimmingCharacters(in: .whitespacesAndNewlines)
 
     let metadata = Book.Media.Metadata(
       title: remote.title.isEmpty ? (remote.relPath as NSString).lastPathComponent : remote.title,
+      subtitle: trimmedSubtitle.isEmpty ? nil : trimmedSubtitle,
       authors: authorsList,
       narrators: narratorsList,
       series: seriesList,
+      publishedYear: publishedYear,
+      publishedDate: trimmedPublished.isEmpty ? nil : trimmedPublished,
       authorName: remote.author.isEmpty ? nil : remote.author,
       narratorName: remote.narrator.isEmpty ? nil : remote.narrator,
       seriesName: remote.series.isEmpty ? nil : remote.series,
-      genres: remote.genres.isEmpty ? nil : remote.genres
+      publisher: trimmedPublisher.isEmpty ? nil : trimmedPublisher,
+      description: trimmedDescription.isEmpty ? nil : trimmedDescription,
+      descriptionPlain: trimmedDescription.isEmpty ? nil : trimmedDescription,
+      genres: remote.genres.isEmpty ? nil : remote.genres,
+      isbn: trimmedISBN.isEmpty ? nil : trimmedISBN,
+      asin: trimmedASIN.isEmpty ? nil : trimmedASIN,
+      language: trimmedLanguage.isEmpty ? nil : trimmedLanguage,
+      abridged: remote.abridged
     )
 
     let totalDuration = chaptersResponse?.duration ?? remote.duration
@@ -571,7 +660,9 @@ public final class BooksService: @unchecked Sendable {
       size: remote.size,
       numTracks: tracks?.count ?? 1,
       chapters: chapters,
-      tracks: tracks
+      tracks: tracks,
+      tags: remote.tags.isEmpty ? nil : remote.tags,
+      audioFormat: audioFormat
     )
 
     return Book(
@@ -667,7 +758,18 @@ public final class BooksService: @unchecked Sendable {
         size: existing.size,
         addedAt: existing.addedAt,
         genres: update.genres ?? existing.genres,
-        coverVersion: existing.coverVersion
+        coverVersion: existing.coverVersion,
+        subtitle: update.subtitle ?? existing.subtitle,
+        published: update.publishedYear ?? existing.published,
+        publisher: update.publisher ?? existing.publisher,
+        language: update.language ?? existing.language,
+        description: update.description ?? existing.description,
+        abridged: existing.abridged,
+        tags: existing.tags,
+        asin: update.asin ?? existing.asin,
+        isbn: update.isbn ?? existing.isbn,
+        format: existing.format,
+        codec: existing.codec
       )
     }
   }
@@ -716,7 +818,18 @@ public final class BooksService: @unchecked Sendable {
         size: existing.size,
         addedAt: existing.addedAt,
         genres: existing.genres,
-        coverVersion: UUID().uuidString
+        coverVersion: UUID().uuidString,
+        subtitle: existing.subtitle,
+        published: existing.published,
+        publisher: existing.publisher,
+        language: existing.language,
+        description: existing.description,
+        abridged: existing.abridged,
+        tags: existing.tags,
+        asin: existing.asin,
+        isbn: existing.isbn,
+        format: existing.format,
+        codec: existing.codec
       )
     }
   }

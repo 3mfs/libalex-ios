@@ -181,6 +181,17 @@ struct AudioSiloBook: Decodable {
   let addedAt: String?
   let genres: [String]
   let coverVersion: String?
+  let subtitle: String
+  let published: String
+  let publisher: String
+  let language: String
+  let description: String
+  let abridged: Bool?
+  let tags: [String]
+  let asin: String
+  let isbn: String
+  let format: String
+  let codec: String
 
   init(
     libraryId: Int64,
@@ -196,7 +207,18 @@ struct AudioSiloBook: Decodable {
     size: Int64,
     addedAt: String?,
     genres: [String],
-    coverVersion: String?
+    coverVersion: String?,
+    subtitle: String = "",
+    published: String = "",
+    publisher: String = "",
+    language: String = "",
+    description: String = "",
+    abridged: Bool? = nil,
+    tags: [String] = [],
+    asin: String = "",
+    isbn: String = "",
+    format: String = "",
+    codec: String = ""
   ) {
     self.libraryId = libraryId
     self.relPath = relPath
@@ -212,6 +234,17 @@ struct AudioSiloBook: Decodable {
     self.addedAt = addedAt
     self.genres = genres
     self.coverVersion = coverVersion
+    self.subtitle = subtitle
+    self.published = published
+    self.publisher = publisher
+    self.language = language
+    self.description = description
+    self.abridged = abridged
+    self.tags = tags
+    self.asin = asin
+    self.isbn = isbn
+    self.format = format
+    self.codec = codec
   }
 
   enum CodingKeys: String, CodingKey {
@@ -229,6 +262,17 @@ struct AudioSiloBook: Decodable {
     case addedAt = "added_at"
     case genres
     case coverVersion = "cover_version"
+    case subtitle
+    case published
+    case publisher
+    case language
+    case description
+    case abridged
+    case tags
+    case asin
+    case isbn
+    case format
+    case codec
   }
 
   init(from decoder: Decoder) throws {
@@ -247,6 +291,17 @@ struct AudioSiloBook: Decodable {
     addedAt = try c.decodeIfPresent(String.self, forKey: .addedAt)
     genres = try c.decodeIfPresent([String].self, forKey: .genres) ?? []
     coverVersion = try c.decodeIfPresent(String.self, forKey: .coverVersion)
+    subtitle = try c.decodeIfPresent(String.self, forKey: .subtitle) ?? ""
+    published = try c.decodeIfPresent(String.self, forKey: .published) ?? ""
+    publisher = try c.decodeIfPresent(String.self, forKey: .publisher) ?? ""
+    language = try c.decodeIfPresent(String.self, forKey: .language) ?? ""
+    description = try c.decodeIfPresent(String.self, forKey: .description) ?? ""
+    abridged = try c.decodeIfPresent(Bool.self, forKey: .abridged)
+    tags = try c.decodeIfPresent([String].self, forKey: .tags) ?? []
+    asin = try c.decodeIfPresent(String.self, forKey: .asin) ?? ""
+    isbn = try c.decodeIfPresent(String.self, forKey: .isbn) ?? ""
+    format = try c.decodeIfPresent(String.self, forKey: .format) ?? ""
+    codec = try c.decodeIfPresent(String.self, forKey: .codec) ?? ""
   }
 }
 

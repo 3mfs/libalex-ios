@@ -144,6 +144,7 @@ extension Book {
     public let tags: [String]?
     public let ebookFile: LibraryFile?
     public let ebookFormat: String?
+    public let audioFormat: String?
 
     public init(
       metadata: Metadata,
@@ -154,7 +155,8 @@ extension Book {
       tracks: [AudioTrack]? = nil,
       tags: [String]? = nil,
       ebookFile: LibraryFile? = nil,
-      ebookFormat: String? = nil
+      ebookFormat: String? = nil,
+      audioFormat: String? = nil
     ) {
       self.metadata = metadata
       self.duration = duration
@@ -165,6 +167,7 @@ extension Book {
       self.tags = tags
       self.ebookFile = ebookFile
       self.ebookFormat = ebookFormat
+      self.audioFormat = audioFormat
     }
 
     public struct Metadata: Sendable {

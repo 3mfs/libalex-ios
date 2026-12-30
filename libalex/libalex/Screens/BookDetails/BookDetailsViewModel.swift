@@ -236,7 +236,12 @@ final class BookDetailsViewModel: BookDetailsView.Model {
         flags: flags,
         chapters: chapters,
         tracks: narrationBook?.tracks ?? book.tracks?.map(Track.init(from:)),
-        ebooks: ebooks
+        ebooks: ebooks,
+        audioFormat: book.media.audioFormat,
+        abridged: book.media.metadata.abridged,
+        asin: book.media.metadata.asin,
+        isbn: book.media.metadata.isbn,
+        addedAt: book.addedAt
       )
 
       libraryID = book.libraryID
@@ -324,7 +329,12 @@ final class BookDetailsViewModel: BookDetailsView.Model {
     flags: BookDetailsView.Model.Flags = [],
     chapters: [ChaptersContent.Chapter]?,
     tracks: [Track]?,
-    ebooks: [EbooksContent.SupplementaryEbook]? = nil
+    ebooks: [EbooksContent.SupplementaryEbook]? = nil,
+    audioFormat: String? = nil,
+    abridged: Bool? = nil,
+    asin: String? = nil,
+    isbn: String? = nil,
+    addedAt: Date? = nil
   ) {
     self.title = title
     self.subtitle = subtitle
@@ -362,7 +372,12 @@ final class BookDetailsViewModel: BookDetailsView.Model {
     metadata.language = language
     metadata.durationText = durationText
     metadata.size = size.map { $0.formatted(.byteCount(style: .file)) }
+    metadata.audioFormat = audioFormat
     metadata.bitrate = hasAudio ? bitrateText(for: tracks) : nil
+    metadata.abridged = abridged
+    metadata.asin = asin
+    metadata.isbn = isbn
+    metadata.addedAt = addedAt
     metadata.hasAudio = hasAudio
     metadata.isEbook = isEbook
 
