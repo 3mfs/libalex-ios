@@ -21,6 +21,14 @@ struct SeriesCard: View {
         .contentShape(.rect)
     }
     .buttonStyle(.plain)
+    .onAppear(perform: model.onAppear)
+  }
+
+  private var resolvedProgressWidth: CGFloat? {
+    if coverWidth.isFinite && coverWidth > 0 {
+      return coverWidth
+    }
+    return coverSize
   }
 
   @ViewBuilder
@@ -37,8 +45,10 @@ struct SeriesCard: View {
     HStack(spacing: 12) {
       Cover(model: model.bookCovers.first ?? Cover.Model(url: nil), style: .standard)
         .overlay(alignment: .bottom) {
-          ProgressOverlay(progress: model.progress)
-            .padding(2)
+          if model.bookProgress.isEmpty || (model.progress ?? 0) > 0.99 {
+            ProgressOverlay(progress: model.progress)
+              .padding(2)
+          }
         }
         .clipShape(.rect(cornerRadius: 8))
         .frame(width: rowCoverSize, height: rowCoverSize)
@@ -53,6 +63,14 @@ struct SeriesCard: View {
         Text("^[\(model.bookCount) book](inflect: true)")
           .font(.caption2)
           .foregroundColor(.secondary)
+
+        if !model.bookProgress.isEmpty {
+          SeriesProgressBar(
+            bookProgress: model.bookProgress,
+            bookDurations: model.bookDurations
+          )
+          .padding(.top, 2)
+        }
 
         Spacer(minLength: 0)
       }
@@ -75,6 +93,14 @@ struct SeriesCard: View {
         } action: { width in
           coverWidth = width
         }
+
+      if !model.bookProgress.isEmpty {
+        SeriesProgressBar(
+          bookProgress: model.bookProgress,
+          bookDurations: model.bookDurations
+        )
+        .frame(width: resolvedProgressWidth)
+      }
 
       if !preferences.cardMinimalMode {
         Text(model.title)
@@ -110,8 +136,10 @@ struct SeriesCard: View {
   private func frontCover(_ cover: Cover.Model) -> some View {
     Cover(model: cover)
       .overlay(alignment: .bottom) {
-        ProgressOverlay(progress: model.progress)
-          .padding(4)
+        if model.bookProgress.isEmpty || (model.progress ?? 0) > 0.99 {
+          ProgressOverlay(progress: model.progress)
+            .padding(4)
+        }
       }
       .clipShape(.rect(cornerRadius: preferences.cardCoverCornerRadius.value))
       .overlay(alignment: .topTrailing) {
@@ -156,19 +184,27 @@ extension SeriesCard {
     var bookCount: Int
     var bookCovers: [Cover.Model]
     var progress: Double?
+    var bookProgress: [Double]
+    var bookDurations: [Double]
+
+    func onAppear() {}
 
     init(
       id: String = UUID().uuidString,
       title: String = "",
       bookCount: Int = 0,
       bookCovers: [Cover.Model] = [],
-      progress: Double? = nil
+      progress: Double? = nil,
+      bookProgress: [Double] = [],
+      bookDurations: [Double] = []
     ) {
       self.id = id
       self.title = title
       self.bookCount = bookCount
       self.bookCovers = bookCovers
       self.progress = progress
+      self.bookProgress = bookProgress
+      self.bookDurations = bookDurations
     }
   }
 }
@@ -193,7 +229,10 @@ extension SeriesCard.Model {
     return SeriesCard.Model(
       title: "He Who Fights with Monsters",
       bookCount: 10,
-      bookCovers: mockCovers
+      bookCovers: mockCovers,
+      progress: 0.37,
+      bookProgress: [1.0, 0.55, 0.0, 0.0],
+      bookDurations: [36000, 42000, 38000, 45000]
     )
   }
 }

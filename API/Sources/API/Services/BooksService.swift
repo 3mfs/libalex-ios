@@ -37,7 +37,33 @@ public final class BooksService: @unchecked Sendable {
       networkService: networkService,
       libraryID: library,
       limit: limit ?? 200,
-      page: page ?? 0
+      page: page ?? 0,
+      sortBy: sortBy,
+      ascending: ascending,
+      collapseSeries: collapseSeries,
+      filter: filter
+    )
+  }
+
+  public func fetchAll(libraryID: String? = nil) async throws -> [Book] {
+    guard let networkService = audiobookshelf.networkService else {
+      throw Audiobookshelf.AudiobookshelfError.networkError(
+        "Network service not configured. Please login first."
+      )
+    }
+
+    let currentLibraryID = await audiobookshelf.libraries.current?.id
+    let library = libraryID ?? currentLibraryID
+    guard let library else {
+      throw Audiobookshelf.AudiobookshelfError.networkError(
+        "No library selected. Please select a library first."
+      )
+    }
+
+    return try await fetchAllAudioSiloBooks(
+      networkService: networkService,
+      libraryID: library,
+      extraQuery: [:]
     )
   }
 
@@ -65,15 +91,286 @@ public final class BooksService: @unchecked Sendable {
     )
   }
 
+  private struct AudioSiloFilterSpec {
+    var queryItems: [String: String] = [:]
+    var seriesName: String?
+  }
+
+  private func decodeFilter(_ filter: String?) -> AudioSiloFilterSpec {
+    var spec = AudioSiloFilterSpec()
+    guard let filter, let dotIndex = filter.firstIndex(of: ".") else { return spec }
+    let kind = String(filter[..<dotIndex])
+    let encoded = String(filter[filter.index(after: dotIndex)...])
+    guard let data = Data(base64Encoded: encoded),
+      let value = String(data: data, encoding: .utf8),
+      !value.isEmpty
+    else { return spec }
+
+    switch kind {
+    case "series":
+      spec.queryItems["series"] = value
+      spec.queryItems["memberships"] = "1"
+      spec.seriesName = value
+    case "authors":
+      spec.queryItems["author"] = value
+    case "narrators":
+      spec.queryItems["narrator"] = value
+    case "genres":
+      spec.queryItems["genre"] = value
+    case "tags":
+      spec.queryItems["tag"] = value
+    default:
+      break
+    }
+    return spec
+  }
+
+  private func fetchAllAudioSiloBooks(
+    networkService: NetworkService,
+    libraryID: String,
+    extraQuery: [String: String]
+  ) async throws -> [Book] {
+    var allBooks: [Book] = []
+    var cursor: String?
+    var pageCount = 0
+    let maxPages = 50
+
+    repeat {
+      var query = extraQuery
+      query["limit"] = "200"
+      if let cursor, !cursor.isEmpty {
+        query["cursor"] = cursor
+      }
+
+      let request = NetworkRequest<AudioSiloBooksPage>(
+        path: "/api/v1/libraries/\(libraryID)/books",
+        method: .get,
+        query: query,
+        timeout: 30
+      )
+
+      let response = try await networkService.send(request)
+      let pageData = response.value
+
+      let mapped = pageData.books.map { siloBook -> Book in
+        let bookID = AudioSiloID.encode(libraryID: siloBook.libraryId, relPath: siloBook.relPath)
+        cacheLock.withLock { audioSiloBooks[bookID] = siloBook }
+        return mapAudioSiloBook(siloBook, bookID: bookID, chaptersResponse: nil)
+      }
+      allBooks.append(contentsOf: mapped)
+
+      if let nextCursor = pageData.nextCursor, !nextCursor.isEmpty {
+        cursor = nextCursor
+      } else {
+        cursor = nil
+      }
+      pageCount += 1
+    } while cursor != nil && pageCount < maxPages
+
+    return allBooks
+  }
+
+  private func sequenceValue(for book: Book, inSeries seriesName: String) -> Double {
+    let trimmedTarget = seriesName.trimmingCharacters(in: .whitespacesAndNewlines)
+    let seq = book.series?
+      .first(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).caseInsensitiveCompare(trimmedTarget) == .orderedSame })?
+      .sequence ?? ""
+    return Double(seq) ?? .greatestFiniteMagnitude
+  }
+
+  private func collapseBooksBySeries(_ books: [Book]) -> [Book] {
+    var seriesGroups: [String: [Book]] = [:]
+    var singles: [Book] = []
+
+    for book in books {
+      if let rawName = book.series?.first?.name.trimmingCharacters(in: .whitespacesAndNewlines),
+        !rawName.isEmpty
+      {
+        seriesGroups[rawName, default: []].append(book)
+      } else {
+        singles.append(book)
+      }
+    }
+
+    var result = singles
+    for (seriesName, groupBooks) in seriesGroups {
+      if groupBooks.count < 2 {
+        result.append(contentsOf: groupBooks)
+        continue
+      }
+
+      let sorted = groupBooks.sorted { lhs, rhs in
+        let lhsNum = sequenceValue(for: lhs, inSeries: seriesName)
+        let rhsNum = sequenceValue(for: rhs, inSeries: seriesName)
+        if lhsNum != rhsNum {
+          return lhsNum < rhsNum
+        }
+        return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+      }
+
+      let totalDuration = sorted.reduce(0) { $0 + $1.duration }
+      let totalSize = sorted.compactMap(\.size).reduce(0, +)
+      let maxAdded = sorted.map(\.addedAt).max() ?? .distantPast
+      let maxUpdated = sorted.map(\.updatedAt).max() ?? maxAdded
+      let first = sorted[0]
+
+      let collapsed = Book.CollapsedSeries(
+        id: seriesName,
+        name: seriesName,
+        nameIgnorePrefix: nil,
+        sequence: nil,
+        numBooks: sorted.count,
+        libraryItemIds: sorted.map(\.id)
+      )
+
+      let metadata = Book.Media.Metadata(
+        title: seriesName,
+        authors: first.media.metadata.authors,
+        narrators: first.media.metadata.narrators,
+        series: [Book.Media.Series(id: seriesName, name: seriesName, sequence: "")],
+        authorName: first.authorName,
+        narratorName: first.media.metadata.narratorName,
+        seriesName: seriesName,
+        genres: first.genres
+      )
+      let media = Book.Media(
+        metadata: metadata,
+        duration: totalDuration,
+        size: totalSize > 0 ? totalSize : nil,
+        numTracks: sorted.count
+      )
+      let synthetic = Book(
+        id: "collapsed-series:\(first.libraryID):\(seriesName)",
+        libraryID: first.libraryID,
+        media: media,
+        addedAt: maxAdded,
+        updatedAt: maxUpdated,
+        collapsedSeries: collapsed
+      )
+      result.append(synthetic)
+    }
+
+    return result
+  }
+
+  private func sortBooks(_ books: [Book], sortBy: SortBy?, ascending: Bool, seriesName: String?) -> [Book] {
+    guard let sortBy else {
+      if let seriesName {
+        return books.sorted { lhs, rhs in
+          let lhsNum = sequenceValue(for: lhs, inSeries: seriesName)
+          let rhsNum = sequenceValue(for: rhs, inSeries: seriesName)
+          if lhsNum != rhsNum {
+            return lhsNum < rhsNum
+          }
+          return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+        }
+      }
+      return books
+    }
+
+    switch sortBy {
+    case .title:
+      return books.sorted {
+        let cmp = $0.titleIgnorePrefix.localizedCaseInsensitiveCompare($1.titleIgnorePrefix)
+        return ascending ? cmp == .orderedAscending : cmp == .orderedDescending
+      }
+    case .authorName, .authorNameLF, .author:
+      return books.sorted {
+        let lhs = $0.authorName ?? ""
+        let rhs = $1.authorName ?? ""
+        let cmp = lhs.localizedCaseInsensitiveCompare(rhs)
+        if cmp == .orderedSame {
+          return $0.titleIgnorePrefix.localizedCaseInsensitiveCompare($1.titleIgnorePrefix) == .orderedAscending
+        }
+        return ascending ? cmp == .orderedAscending : cmp == .orderedDescending
+      }
+    case .addedAt, .birthtime:
+      return books.sorted {
+        ascending ? $0.addedAt < $1.addedAt : $0.addedAt > $1.addedAt
+      }
+    case .updatedAt, .modified:
+      return books.sorted {
+        ascending ? $0.updatedAt < $1.updatedAt : $0.updatedAt > $1.updatedAt
+      }
+    case .duration:
+      return books.sorted {
+        ascending ? $0.duration < $1.duration : $0.duration > $1.duration
+      }
+    case .size:
+      return books.sorted {
+        ascending ? ($0.size ?? 0) < ($1.size ?? 0) : ($0.size ?? 0) > ($1.size ?? 0)
+      }
+    case .random:
+      return books.shuffled()
+    default:
+      return books.sorted {
+        let cmp = $0.titleIgnorePrefix.localizedCaseInsensitiveCompare($1.titleIgnorePrefix)
+        return ascending ? cmp == .orderedAscending : cmp == .orderedDescending
+      }
+    }
+  }
+
   private func fetchAudioSiloBooks(
     networkService: NetworkService,
     libraryID: String,
     limit: Int,
-    page: Int
+    page: Int,
+    sortBy: SortBy?,
+    ascending: Bool,
+    collapseSeries: Bool,
+    filter: String?
   ) async throws -> Page<Book> {
-    var query: [String: String] = ["limit": String(limit)]
+    let pageSize = min(max(limit, 1), 200)
+    let filterSpec = decodeFilter(filter)
+
+    let nativeSort: String?
+    switch sortBy {
+    case .title where ascending:
+      nativeSort = "title"
+    case .author where ascending, .authorName where ascending, .authorNameLF where ascending:
+      nativeSort = "author"
+    case .addedAt where !ascending, .birthtime where !ascending:
+      nativeSort = "recent"
+    case .none where filterSpec.seriesName == nil:
+      nativeSort = nil
+    default:
+      nativeSort = nil
+    }
+
+    let needsLocalProcessing =
+      collapseSeries
+      || (filterSpec.seriesName != nil && sortBy == nil)
+      || (sortBy != nil && nativeSort == nil)
+
+    if needsLocalProcessing {
+      let all = try await fetchAllAudioSiloBooks(
+        networkService: networkService,
+        libraryID: libraryID,
+        extraQuery: filterSpec.queryItems
+      )
+      let grouped = collapseSeries ? collapseBooksBySeries(all) : all
+      let sorted = sortBooks(grouped, sortBy: sortBy, ascending: ascending, seriesName: filterSpec.seriesName)
+      let start = page * pageSize
+      let end = min(sorted.count, start + pageSize)
+      let slice = start < sorted.count ? Array(sorted[start..<end]) : []
+      return Page(results: slice, total: sorted.count, page: page)
+    }
+
+    var query = filterSpec.queryItems
+    query["limit"] = String(pageSize)
+    if let nativeSort {
+      query["sort"] = nativeSort
+    }
+
+    let queryCacheKey = query
+      .filter { $0.key != "cursor" }
+      .sorted { $0.key < $1.key }
+      .map { "\($0.key)=\($0.value)" }
+      .joined(separator: "&")
+    let cursorKey = "\(libraryID)|\(queryCacheKey)"
+
     if page > 0 {
-      let cursor = cacheLock.withLock { audioSiloCursors[libraryID]?[page] }
+      let cursor = cacheLock.withLock { audioSiloCursors[cursorKey]?[page] }
       guard let cursor, !cursor.isEmpty else {
         return Page(results: [], total: 0, page: page)
       }
@@ -92,9 +389,9 @@ public final class BooksService: @unchecked Sendable {
 
     if let nextCursor = pageData.nextCursor, !nextCursor.isEmpty {
       cacheLock.withLock {
-        var cursors = audioSiloCursors[libraryID] ?? [:]
+        var cursors = audioSiloCursors[cursorKey] ?? [:]
         cursors[page + 1] = nextCursor
-        audioSiloCursors[libraryID] = cursors
+        audioSiloCursors[cursorKey] = cursors
       }
     }
 
@@ -105,7 +402,7 @@ public final class BooksService: @unchecked Sendable {
     }
 
     let hasMore = (pageData.nextCursor?.isEmpty == false)
-    let estimatedTotal = hasMore ? ((page + 2) * limit) : ((page * limit) + books.count)
+    let estimatedTotal = hasMore ? ((page + 2) * pageSize) : ((page * pageSize) + books.count)
     return Page(results: books, total: estimatedTotal, page: page)
   }
 
@@ -212,16 +509,42 @@ public final class BooksService: @unchecked Sendable {
       }
     }
 
-    let seriesList: [Book.Media.Series]? =
-      remote.series.isEmpty
-      ? nil
-      : [
+    let mappedSeries: [Book.Media.Series]
+    if !remote.seriesList.isEmpty {
+      var list = remote.seriesList.compactMap { ref -> Book.Media.Series? in
+        let name = ref.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        return Book.Media.Series(
+          id: name,
+          name: name,
+          sequence: ref.position > 0 ? String(format: "%g", ref.position) : ""
+        )
+      }
+      let primaryName = remote.series.trimmingCharacters(in: .whitespacesAndNewlines)
+      if !primaryName.isEmpty && !list.contains(where: { $0.name.caseInsensitiveCompare(primaryName) == .orderedSame }) {
+        list.insert(
+          Book.Media.Series(
+            id: primaryName,
+            name: primaryName,
+            sequence: remote.seriesIndex > 0 ? String(format: "%g", remote.seriesIndex) : ""
+          ),
+          at: 0
+        )
+      }
+      mappedSeries = list
+    } else if !remote.series.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+      let primaryName = remote.series.trimmingCharacters(in: .whitespacesAndNewlines)
+      mappedSeries = [
         Book.Media.Series(
-          id: remote.series,
-          name: remote.series,
+          id: primaryName,
+          name: primaryName,
           sequence: remote.seriesIndex > 0 ? String(format: "%g", remote.seriesIndex) : ""
         )
       ]
+    } else {
+      mappedSeries = []
+    }
+    let seriesList: [Book.Media.Series]? = mappedSeries.isEmpty ? nil : mappedSeries
 
     let authorsList: [Book.Media.Author]? =
       remote.author.isEmpty

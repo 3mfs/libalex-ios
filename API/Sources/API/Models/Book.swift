@@ -272,11 +272,39 @@ extension Book {
     public let numBooks: Int
     public let libraryItemIds: [String]
 
+    public init(
+      id: String,
+      name: String,
+      nameIgnorePrefix: String? = nil,
+      sequence: String? = nil,
+      numBooks: Int,
+      libraryItemIds: [String]
+    ) {
+      self.id = id
+      self.name = name
+      self.nameIgnorePrefix = nameIgnorePrefix
+      self.sequence = sequence
+      self.numBooks = numBooks
+      self.libraryItemIds = libraryItemIds
+    }
+
     @MainActor
     public func coverURLs(limit: Int = 3) -> [URL] {
       guard let serverURL = Audiobookshelf.shared.serverURL else { return [] }
       return libraryItemIds.prefix(limit).map { itemID in
-        serverURL.appendingPathComponent("api/items/\(itemID)/cover")
+        if let silo = AudioSiloID.decode(itemID) {
+          var url = serverURL.appendingPathComponent("api/v1/libraries/\(silo.libraryID)/cover")
+          var items = [URLQueryItem(name: "path", value: silo.relPath)]
+          if let cached = Audiobookshelf.shared.books.cachedBook(id: itemID) {
+            let ts = Int(cached.updatedAt.timeIntervalSince1970 * 1000)
+            if ts > 0 {
+              items.append(URLQueryItem(name: "ts", value: String(ts)))
+            }
+          }
+          url.append(queryItems: items)
+          return url
+        }
+        return serverURL.appendingPathComponent("api/items/\(itemID)/cover")
       }
     }
   }

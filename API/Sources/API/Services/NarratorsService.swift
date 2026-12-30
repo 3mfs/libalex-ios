@@ -14,9 +14,9 @@ public final class NarratorsService {
       )
     }
 
-    let page = try await audiobookshelf.books.fetch(limit: 500, page: 0, libraryID: library.id)
+    let allBooks = try await audiobookshelf.books.fetchAll(libraryID: library.id)
     var counts: [String: Int] = [:]
-    for book in page.results {
+    for book in allBooks {
       for narrator in book.media.metadata.narrators ?? [] {
         let trimmed = narrator.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { continue }

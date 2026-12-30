@@ -184,20 +184,25 @@ public final class LibrariesService: ObservableObject {
     networkService: NetworkService,
     library: Library
   ) async throws -> Personalized {
-    let booksPage = try await audiobookshelf.books.fetch(limit: 200, page: 0, libraryID: library.id)
+    let allBooks = try await audiobookshelf.books.fetchAll(libraryID: library.id)
     let progressResponse = try? await networkService.send(
       NetworkRequest<AudioSiloProgressListResponse>(path: "/api/v1/me/progress", method: .get)
     ).value
 
     var sections: [Personalized.Section] = []
+    var progressUpdatedAtByPath: [String: String] = [:]
 
     if let progressList = progressResponse?.progress, let libraryIntID = Int64(library.id) {
+      let relevant = progressList.filter { $0.libraryId == libraryIntID && ($0.position > 0 || $0.finished) }
+      for item in relevant {
+        progressUpdatedAtByPath[item.path] = item.updatedAt
+      }
       let inProgressByPath = Dictionary(
-        uniqueKeysWithValues: progressList
-          .filter { $0.libraryId == libraryIntID && $0.position > 0 && !$0.finished }
+        uniqueKeysWithValues: relevant
+          .filter { $0.position > 0 && !$0.finished }
           .map { ($0.path, $0) }
       )
-      let continueBooks = booksPage.results.filter { book in
+      let continueBooks = allBooks.filter { book in
         guard let silo = AudioSiloID.decode(book.id) else { return false }
         return inProgressByPath[silo.relPath] != nil
       }
@@ -213,7 +218,7 @@ public final class LibrariesService: ObservableObject {
     }
 
     let recentBooks = Array(
-      booksPage.results
+      allBooks
         .sorted { $0.addedAt > $1.addedAt }
         .prefix(20)
     )
@@ -223,6 +228,80 @@ public final class LibrariesService: ObservableObject {
           id: "recently-added",
           label: "Recently Added",
           entities: .books(recentBooks)
+        )
+      )
+    }
+
+    var seriesMap: [String: [Book]] = [:]
+    for book in allBooks {
+      for s in book.series ?? [] {
+        let name = s.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { continue }
+        seriesMap[name, default: []].append(book)
+      }
+    }
+
+    let multiBookSeries = seriesMap.filter { $0.value.count >= 2 }
+    let seriesSource = multiBookSeries.isEmpty ? seriesMap : multiBookSeries
+
+    let rankedSeries: [(series: Series, lastPlayed: String?, lastAdded: Date)] = seriesSource.map { name, books in
+      let sortedBooks = books.sorted { lhs, rhs in
+        let lhsSeq = lhs.series?
+          .first(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) == name })?
+          .sequence ?? ""
+        let rhsSeq = rhs.series?
+          .first(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) == name })?
+          .sequence ?? ""
+        let lhsNum = Double(lhsSeq) ?? .greatestFiniteMagnitude
+        let rhsNum = Double(rhsSeq) ?? .greatestFiniteMagnitude
+        if lhsNum != rhsNum {
+          return lhsNum < rhsNum
+        }
+        return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
+      }
+      let totalDuration = sortedBooks.reduce(0) { $0 + $1.duration }
+      let lastAdded = sortedBooks.map(\.addedAt).max() ?? .distantPast
+      let lastPlayed = sortedBooks.compactMap { book -> String? in
+        guard let silo = AudioSiloID.decode(book.id) else { return nil }
+        return progressUpdatedAtByPath[silo.relPath]
+      }.max()
+      let series = Series(
+        id: name,
+        name: name,
+        addedAt: lastAdded,
+        totalDuration: totalDuration,
+        books: sortedBooks
+      )
+      return (series: series, lastPlayed: lastPlayed, lastAdded: lastAdded)
+    }
+
+    let recentSeries = Array(
+      rankedSeries
+        .sorted { lhs, rhs in
+          switch (lhs.lastPlayed, rhs.lastPlayed) {
+          case (let l?, let r?) where l != r:
+            return l > r
+          case (.some, .none):
+            return true
+          case (.none, .some):
+            return false
+          default:
+            if lhs.lastAdded != rhs.lastAdded {
+              return lhs.lastAdded > rhs.lastAdded
+            }
+            return lhs.series.name.localizedCaseInsensitiveCompare(rhs.series.name) == .orderedAscending
+          }
+        }
+        .prefix(20)
+        .map(\.series)
+    )
+
+    if !recentSeries.isEmpty {
+      sections.append(
+        Personalized.Section(
+          id: "recent-series",
+          label: "Recent Series",
+          entities: .series(recentSeries)
         )
       )
     }

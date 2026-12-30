@@ -42,7 +42,20 @@ struct HomePage: View {
   var body: some View {
     NavigationStack {
       content
-        .navigationDestinations()
+        .navigationDestinations { destination in
+          switch destination {
+          case .homeSection(let id, let title):
+            if let section = model.sections.first(where: { $0.id == id }),
+              case .books(let items) = section.items
+            {
+              SectionBooksGridView(title: title, books: items)
+            } else {
+              SectionBooksGridView(title: title, books: [])
+            }
+          default:
+            destination.resolvedView
+          }
+        }
     }
   }
 
@@ -324,9 +337,7 @@ struct HomePage: View {
           Spacer()
 
           if items.count > 3 {
-            NavigationLink {
-              SectionBooksGridView(title: section.title, books: items)
-            } label: {
+            NavigationLink(value: NavigationDestination.homeSection(id: section.id, title: section.title)) {
               HStack(spacing: 4) {
                 Text("See All")
                 LucideIcon(LucideIconData.chevronRight, size: 14, strokeWidth: 2)

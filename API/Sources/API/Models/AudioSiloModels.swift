@@ -147,6 +147,25 @@ struct AudioSiloBooksPage: Decodable {
   }
 }
 
+struct AudioSiloSeriesRef: Decodable {
+  let name: String
+  let position: Double
+  let positionEnd: Double?
+
+  enum CodingKeys: String, CodingKey {
+    case name
+    case position
+    case positionEnd = "position_end"
+  }
+
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+    position = try c.decodeIfPresent(Double.self, forKey: .position) ?? 0
+    positionEnd = try c.decodeIfPresent(Double.self, forKey: .positionEnd)
+  }
+}
+
 struct AudioSiloBook: Decodable {
   let libraryId: Int64
   let relPath: String
@@ -155,6 +174,7 @@ struct AudioSiloBook: Decodable {
   let author: String
   let series: String
   let seriesIndex: Double
+  let seriesList: [AudioSiloSeriesRef]
   let narrator: String
   let duration: Double
   let size: Int64
@@ -170,6 +190,7 @@ struct AudioSiloBook: Decodable {
     author: String,
     series: String,
     seriesIndex: Double,
+    seriesList: [AudioSiloSeriesRef] = [],
     narrator: String,
     duration: Double,
     size: Int64,
@@ -184,6 +205,7 @@ struct AudioSiloBook: Decodable {
     self.author = author
     self.series = series
     self.seriesIndex = seriesIndex
+    self.seriesList = seriesList
     self.narrator = narrator
     self.duration = duration
     self.size = size
@@ -200,6 +222,7 @@ struct AudioSiloBook: Decodable {
     case author
     case series
     case seriesIndex = "series_index"
+    case seriesList = "series_list"
     case narrator
     case duration
     case size
@@ -217,6 +240,7 @@ struct AudioSiloBook: Decodable {
     author = try c.decodeIfPresent(String.self, forKey: .author) ?? ""
     series = try c.decodeIfPresent(String.self, forKey: .series) ?? ""
     seriesIndex = try c.decodeIfPresent(Double.self, forKey: .seriesIndex) ?? 0
+    seriesList = try c.decodeIfPresent([AudioSiloSeriesRef].self, forKey: .seriesList) ?? []
     narrator = try c.decodeIfPresent(String.self, forKey: .narrator) ?? ""
     duration = try c.decodeIfPresent(Double.self, forKey: .duration) ?? 0
     size = try c.decodeIfPresent(Int64.self, forKey: .size) ?? 0

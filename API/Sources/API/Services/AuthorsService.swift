@@ -27,9 +27,9 @@ public final class AuthorsService {
       )
     }
 
-    let booksPage = try await audiobookshelf.books.fetch(limit: 500, page: 0, libraryID: library.id)
+    let allBooks = try await audiobookshelf.books.fetchAll(libraryID: library.id)
     var counts: [String: Int] = [:]
-    for book in booksPage.results {
+    for book in allBooks {
       for author in book.media.metadata.authors ?? [] {
         let trimmed = author.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { continue }
@@ -63,8 +63,8 @@ public final class AuthorsService {
       )
     }
 
-    let booksPage = try await audiobookshelf.books.fetch(limit: 500, page: 0, libraryID: library.id)
-    let matching = booksPage.results.filter { book in
+    let allBooks = try await audiobookshelf.books.fetchAll(libraryID: library.id)
+    let matching = allBooks.filter { book in
       (book.media.metadata.authors ?? []).contains {
         $0.name.caseInsensitiveCompare(authorID) == .orderedSame || $0.id == authorID
       }

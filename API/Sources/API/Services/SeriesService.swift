@@ -42,9 +42,9 @@ public final class SeriesService {
       )
     }
 
-    let booksPage = try await audiobookshelf.books.fetch(limit: 500, page: 0, libraryID: library.id)
+    let allBooks = try await audiobookshelf.books.fetchAll(libraryID: library.id)
     var seriesMap: [String: [Book]] = [:]
-    for book in booksPage.results {
+    for book in allBooks {
       for s in book.series ?? [] {
         let name = s.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else { continue }
@@ -53,9 +53,19 @@ public final class SeriesService {
     }
 
     var allSeries = seriesMap.map { name, books in
-      let sortedBooks = books.sorted {
-        (Double($0.series?.first?.sequence ?? "") ?? .greatestFiniteMagnitude)
-          < (Double($1.series?.first?.sequence ?? "") ?? .greatestFiniteMagnitude)
+      let sortedBooks = books.sorted { lhs, rhs in
+        let lhsSeq = lhs.series?
+          .first(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) == name })?
+          .sequence ?? ""
+        let rhsSeq = rhs.series?
+          .first(where: { $0.name.trimmingCharacters(in: .whitespacesAndNewlines) == name })?
+          .sequence ?? ""
+        let lhsNum = Double(lhsSeq) ?? .greatestFiniteMagnitude
+        let rhsNum = Double(rhsSeq) ?? .greatestFiniteMagnitude
+        if lhsNum != rhsNum {
+          return lhsNum < rhsNum
+        }
+        return lhs.title.localizedCaseInsensitiveCompare(rhs.title) == .orderedAscending
       }
       let totalDuration = sortedBooks.reduce(0) { $0 + $1.duration }
       return Series(

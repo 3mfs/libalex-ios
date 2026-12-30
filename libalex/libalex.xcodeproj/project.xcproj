@@ -213,6 +213,12 @@
             "    fi",
             "    ",
             "    echo \"Both apps updated to build: $TIMESTAMP\"",
+            "",
+            "    GCAST_BIN=\"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/GoogleCast.framework/GoogleCast\"",
+            "    if [ -f \"$GCAST_BIN\" ] && [ -n \"${DWARF_DSYM_FOLDER_PATH}\" ]; then",
+            "        dsymutil \"$GCAST_BIN\" -o \"${DWARF_DSYM_FOLDER_PATH}/GoogleCast.framework.dSYM\" 2>/dev/null || true",
+            "        echo \"Generated dSYM for GoogleCast.framework\"",
+            "    fi",
             "fi",
             "touch \"${DERIVED_FILE_DIR}/set-build-number.stamp\"",
             "",
@@ -263,8 +269,8 @@
           "build-phase": { "build-phase": "frameworks" },
         }, {
           "package": "google-cast-ios-sdk",
-          "product-name": "GoogleCastDynamic",
-          "build-phase": { "build-phase": "frameworks", "platforms": [ "ios" ], "code-sign-on-copy": true },
+          "product-name": "GoogleCastStatic",
+          "build-phase": { "build-phase": "frameworks", "platforms": [ "ios" ] },
         }, {
           "package": "lucide-plus-swift",
           "product-name": "LucidePlus",
@@ -302,6 +308,10 @@
         "LD_RUNPATH_SEARCH_PATHS": [
           "$(inherited)",
           "@executable_path/Frameworks",
+        ],
+        "OTHER_LDFLAGS": [
+          "$(inherited)",
+          "-ObjC",
         ],
         "PRODUCT_BUNDLE_IDENTIFIER": "$(ORG_IDENTIFIER).libalex",
         "SUPPORTS_MACCATALYST": "YES",

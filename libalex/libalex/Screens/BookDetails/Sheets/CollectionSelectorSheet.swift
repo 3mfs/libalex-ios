@@ -41,7 +41,7 @@ struct CollectionSelectorSheet: View {
         case .book(let id):
           BookDetailsView(model: BookDetailsViewModel(bookID: id))
         case .series, .author, .narrator, .genre, .tag, .offline, .collection, .folder, .stats, .authorLibrary, .podcast,
-          .podcastFeed:
+          .podcastFeed, .homeSection:
           EmptyView()
         }
       }
