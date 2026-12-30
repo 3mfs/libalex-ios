@@ -371,7 +371,7 @@ final class BookDetailsViewModel: BookDetailsView.Model {
     metadata.publishedYear = publishedYear
     metadata.language = language
     metadata.durationText = durationText
-    metadata.size = size.map { $0.formatted(.byteCount(style: .file)) }
+    metadata.size = size.flatMap { $0 > 0 ? $0.formatted(.byteCount(style: .file)) : nil }
     metadata.audioFormat = audioFormat
     metadata.bitrate = hasAudio ? bitrateText(for: tracks) : nil
     metadata.abridged = abridged

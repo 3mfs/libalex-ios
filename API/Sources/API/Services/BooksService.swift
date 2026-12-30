@@ -425,12 +425,17 @@ public final class BooksService: @unchecked Sendable {
     async let chaptersTask = try? networkService.send(chaptersRequest).value
     async let itemTask = try? networkService.send(itemRequest).value
     let (chaptersResponse, itemResponse) = await (chaptersTask, itemTask)
+    let chaptersSize = chaptersResponse?.files.reduce(0) { $0 + $1.size } ?? 0
 
     if let itemResponse {
       let stored = cacheLock.withLock { () -> AudioSiloBook in
-        let existingCoverVersion = audioSiloBooks[bookID]?.coverVersion
+        let existing = audioSiloBooks[bookID]
         let effectiveCoverVersion =
-          (itemResponse.coverVersion?.isEmpty == false) ? itemResponse.coverVersion : existingCoverVersion
+          (itemResponse.coverVersion?.isEmpty == false) ? itemResponse.coverVersion : existing?.coverVersion
+        let effectiveSize =
+          itemResponse.size > 0
+          ? itemResponse.size
+          : ((existing?.size ?? 0) > 0 ? (existing?.size ?? 0) : chaptersSize)
         let merged = AudioSiloBook(
           libraryId: itemResponse.libraryId,
           relPath: itemResponse.relPath,
@@ -442,7 +447,7 @@ public final class BooksService: @unchecked Sendable {
           seriesList: itemResponse.seriesList,
           narrator: itemResponse.narrator,
           duration: itemResponse.duration,
-          size: itemResponse.size,
+          size: effectiveSize,
           addedAt: itemResponse.addedAt,
           genres: itemResponse.genres,
           coverVersion: effectiveCoverVersion,
@@ -479,7 +484,7 @@ public final class BooksService: @unchecked Sendable {
       seriesIndex: 0,
       narrator: "",
       duration: chaptersResponse?.duration ?? 0,
-      size: 0,
+      size: chaptersSize,
       addedAt: nil,
       genres: [],
       coverVersion: nil
@@ -654,10 +659,11 @@ public final class BooksService: @unchecked Sendable {
     )
 
     let totalDuration = chaptersResponse?.duration ?? remote.duration
+    let effectiveSize = remote.size > 0 ? remote.size : (chaptersResponse?.files.reduce(0) { $0 + $1.size } ?? 0)
     let media = Book.Media(
       metadata: metadata,
       duration: totalDuration,
-      size: remote.size,
+      size: effectiveSize > 0 ? effectiveSize : nil,
       numTracks: tracks?.count ?? 1,
       chapters: chapters,
       tracks: tracks,
