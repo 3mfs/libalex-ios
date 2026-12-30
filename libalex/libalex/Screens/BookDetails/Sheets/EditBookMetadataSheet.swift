@@ -345,18 +345,21 @@ extension EditBookMetadataSheet {
       )
 
       do {
+        let previousCoverURL = Audiobookshelf.shared.books.cachedBook(id: bookID)?.coverURL()
         try await Audiobookshelf.shared.books.updateMetadata(bookID: bookID, update: update)
         let trimmedCoverURL = coverURL.trimmingCharacters(in: .whitespacesAndNewlines)
         if let selectedCoverData {
           try await Audiobookshelf.shared.books.updateCover(bookID: bookID, imageData: selectedCoverData)
-          ImagePipeline.shared.cache.removeAll()
+          ImagePipeline.shared.removeCachedCover(url: previousCoverURL)
+          BookArtPalette.remove(for: bookID)
         } else if !trimmedCoverURL.isEmpty {
           try await Audiobookshelf.shared.books.updateCover(
             bookID: bookID,
             urlString: trimmedCoverURL,
             isCommunityURL: coverIsFromSearch
           )
-          ImagePipeline.shared.cache.removeAll()
+          ImagePipeline.shared.removeCachedCover(url: previousCoverURL)
+          BookArtPalette.remove(for: bookID)
         }
         Toast(success: "Metadata updated").show()
         await onSaved?()

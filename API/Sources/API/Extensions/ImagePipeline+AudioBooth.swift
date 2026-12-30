@@ -2,11 +2,26 @@ import Foundation
 import Nuke
 
 extension ImagePipeline {
-  nonisolated private static let dataCache = try? DataCache(name: "me.jgrenier.audioBS.images")
-  nonisolated private static let urlCache = URLCache(
-    memoryCapacity: 20 * 1024 * 1024,
-    diskCapacity: 200 * 1024 * 1024
-  )
+  nonisolated private static let dataCache: DataCache? = {
+    let cache: DataCache?
+    if let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+      var cacheURL = appSupport.appendingPathComponent("ImageCache", isDirectory: true)
+      do {
+        try FileManager.default.createDirectory(at: cacheURL, withIntermediateDirectories: true)
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? cacheURL.setResourceValues(values)
+        cache = try DataCache(path: cacheURL)
+      } catch {
+        cache = try? DataCache(name: "me.jgrenier.audioBS.images")
+      }
+    } else {
+      cache = try? DataCache(name: "me.jgrenier.audioBS.images")
+    }
+    cache?.sizeLimit = 500 * 1024 * 1024
+    cache?.sweepInterval = 86_400
+    return cache
+  }()
 
   nonisolated static func audioBooth(
     customHeaders: [String: String]?,
@@ -14,7 +29,7 @@ extension ImagePipeline {
   ) -> ImagePipeline {
     ImagePipeline(delegate: RouteCacheKeyDelegate()) {
       let configuration = DataLoader.defaultConfiguration
-      configuration.urlCache = urlCache
+      configuration.urlCache = nil
       var headers = customHeaders ?? [:]
       if let authorizationHeader {
         headers["Authorization"] = authorizationHeader
@@ -24,6 +39,18 @@ extension ImagePipeline {
 
       $0.dataCache = dataCache
       $0.dataCachePolicy = .storeAll
+    }
+  }
+
+  nonisolated public func removeCachedCover(url: URL?) {
+    guard let url else { return }
+    let requests = [
+      ImageRequest(url: url),
+      ImageRequest(url: url, processors: [.resize(width: 60)]),
+    ]
+    for request in requests {
+      cache.removeCachedImage(for: request, caches: [.all])
+      cache.removeCachedData(for: request)
     }
   }
 }

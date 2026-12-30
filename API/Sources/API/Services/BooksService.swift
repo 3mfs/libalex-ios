@@ -644,7 +644,32 @@ public final class BooksService: @unchecked Sendable {
       timeout: 30
     )
     _ = try await networkService.send(request)
-    _ = cacheLock.withLock { audioSiloBooks.removeValue(forKey: bookID) }
+    cacheLock.withLock {
+      guard let existing = audioSiloBooks[bookID] else { return }
+      let updatedSeriesName = update.series?.first?.name ?? existing.series
+      let updatedSeriesIndex: Double
+      if let seqStr = update.series?.first?.sequence, let parsed = Double(seqStr) {
+        updatedSeriesIndex = parsed
+      } else {
+        updatedSeriesIndex = existing.seriesIndex
+      }
+      audioSiloBooks[bookID] = AudioSiloBook(
+        libraryId: existing.libraryId,
+        relPath: existing.relPath,
+        isFolder: existing.isFolder,
+        title: update.title ?? existing.title,
+        author: update.authors.map { $0.map(\.name).joined(separator: ", ") } ?? existing.author,
+        series: updatedSeriesName,
+        seriesIndex: updatedSeriesIndex,
+        seriesList: update.series != nil ? [] : existing.seriesList,
+        narrator: update.narrators.map { $0.joined(separator: ", ") } ?? existing.narrator,
+        duration: existing.duration,
+        size: existing.size,
+        addedAt: existing.addedAt,
+        genres: update.genres ?? existing.genres,
+        coverVersion: existing.coverVersion
+      )
+    }
   }
 
   public func updateCover(
@@ -671,7 +696,29 @@ public final class BooksService: @unchecked Sendable {
       timeout: 30
     )
     _ = try await networkService.send(request)
-    _ = cacheLock.withLock { audioSiloBooks.removeValue(forKey: bookID) }
+    bumpCachedCoverVersion(for: bookID)
+  }
+
+  private func bumpCachedCoverVersion(for bookID: String) {
+    cacheLock.withLock {
+      guard let existing = audioSiloBooks[bookID] else { return }
+      audioSiloBooks[bookID] = AudioSiloBook(
+        libraryId: existing.libraryId,
+        relPath: existing.relPath,
+        isFolder: existing.isFolder,
+        title: existing.title,
+        author: existing.author,
+        series: existing.series,
+        seriesIndex: existing.seriesIndex,
+        seriesList: existing.seriesList,
+        narrator: existing.narrator,
+        duration: existing.duration,
+        size: existing.size,
+        addedAt: existing.addedAt,
+        genres: existing.genres,
+        coverVersion: UUID().uuidString
+      )
+    }
   }
 
   public func updateCover(
@@ -704,7 +751,7 @@ public final class BooksService: @unchecked Sendable {
         timeout: 30
       )
       _ = try await networkService.send(request)
-      _ = cacheLock.withLock { audioSiloBooks.removeValue(forKey: bookID) }
+      bumpCachedCoverVersion(for: bookID)
       return
     }
 

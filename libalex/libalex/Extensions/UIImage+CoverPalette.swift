@@ -235,6 +235,11 @@ struct BookArtPalette: Equatable, Sendable {
   }
 
   @MainActor
+  static func remove(for bookID: String) {
+    cache.removeValue(forKey: bookID)
+  }
+
+  @MainActor
   static func resolveImmediately(bookID: String, coverURL: URL?) -> BookArtPalette? {
     if let cached = cache[bookID] {
       return cached

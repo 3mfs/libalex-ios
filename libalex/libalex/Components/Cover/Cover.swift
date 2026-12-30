@@ -31,23 +31,22 @@ struct Cover: View {
         image
           .resizable()
           .aspectRatio(contentMode: .fit)
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .background {
+            if effectiveStyle == .standard {
+              image
+                .resizable()
+                .aspectRatio(contentMode: .fill)
+                .blur(radius: 5)
+                .opacity(0.3)
+            }
+          }
       } else {
         placeholder
       }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .aspectRatio(effectiveStyle == .standard ? 1 : nil, contentMode: .fit)
-    .background {
-      if effectiveStyle == .standard {
-        LazyImage(url: model.url) { state in
-          state.image?
-            .resizable()
-            .aspectRatio(contentMode: .fill)
-            .blur(radius: 5)
-            .opacity(0.3)
-        }
-      }
-    }
     .overlay { downloadOverlay }
     .overlay(alignment: .bottom) {
       ProgressOverlay(progress: model.progress)

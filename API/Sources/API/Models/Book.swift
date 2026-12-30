@@ -42,7 +42,10 @@ public struct Book: Codable, Sendable {
     guard let serverURL = Audiobookshelf.shared.serverURL else { return nil }
     if let silo = AudioSiloID.decode(id) {
       var url = serverURL.appendingPathComponent("api/v1/libraries/\(silo.libraryID)/cover")
-      var items = [URLQueryItem(name: "path", value: silo.relPath)]
+      var items = [
+        URLQueryItem(name: "path", value: silo.relPath),
+        URLQueryItem(name: "size", value: "640"),
+      ]
       let ts = Int(updatedAt.timeIntervalSince1970 * 1000)
       if ts > 0 {
         items.append(URLQueryItem(name: "ts", value: String(ts)))
@@ -294,7 +297,10 @@ extension Book {
       return libraryItemIds.prefix(limit).map { itemID in
         if let silo = AudioSiloID.decode(itemID) {
           var url = serverURL.appendingPathComponent("api/v1/libraries/\(silo.libraryID)/cover")
-          var items = [URLQueryItem(name: "path", value: silo.relPath)]
+          var items = [
+            URLQueryItem(name: "path", value: silo.relPath),
+            URLQueryItem(name: "size", value: "640"),
+          ]
           if let cached = Audiobookshelf.shared.books.cachedBook(id: itemID) {
             let ts = Int(cached.updatedAt.timeIntervalSince1970 * 1000)
             if ts > 0 {
