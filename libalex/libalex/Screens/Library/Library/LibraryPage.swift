@@ -51,6 +51,11 @@ struct LibraryPage: View {
     }
     .background(theme.colors.background.page.ignoresSafeArea())
     .navigationTitle(navigationTitle)
+    .onChange(of: preferences.collapseSeriesInLibrary) { _, _ in
+      if model.showCollapseSeries {
+        model.onCollapseSeriesToggled()
+      }
+    }
     .sheet(isPresented: $model.showingFilterSelection) {
       if let filters = model.filters {
         NavigationStack {
@@ -191,9 +196,6 @@ struct LibraryPage: View {
               Toggle(isOn: $preferences.collapseSeriesInLibrary) {
                 LucideLabel("Collapse Series", icon: .layers)
               }
-              .onChange(of: preferences.collapseSeriesInLibrary) { _, _ in
-                model.onCollapseSeriesToggled()
-              }
             }
           }
 
@@ -300,7 +302,11 @@ struct LibraryPage: View {
     } else if let total = model.totalCount {
       switch model.kind {
       case .books:
-        return Text("^[\(total) book](inflect: true)")
+        if model.isRoot && preferences.collapseSeriesInLibrary {
+          return Text("^[\(total) item](inflect: true)")
+        } else {
+          return Text("^[\(total) book](inflect: true)")
+        }
       case .podcasts:
         return Text("^[\(total) podcast](inflect: true)")
       }

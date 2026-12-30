@@ -140,7 +140,7 @@ final class UserPreferences: ObservableObject {
   var libraryDisplayMode: BookCard.DisplayMode = .card
 
   @AppStorage("collapseSeriesInLibrary")
-  var collapseSeriesInLibrary: Bool = false
+  var collapseSeriesInLibrary: Bool = true
 
   @AppStorage("showBookSubtitle")
   var showBookSubtitle: Bool = false
