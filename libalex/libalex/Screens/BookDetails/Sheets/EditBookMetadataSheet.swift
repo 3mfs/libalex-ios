@@ -1,4 +1,5 @@
 import API
+import LucidePlus
 import Nuke
 import PhotosUI
 import SwiftUI
@@ -8,10 +9,13 @@ struct EditBookMetadataSheet: View {
   @Environment(\.dismiss) private var dismiss
   @State var model: Model
   @State private var selectedPhotoItem: PhotosPickerItem?
+  @State private var selectedResultID: BookMetadataSearchResult.ID?
+  @State private var flashingResultID: BookMetadataSearchResult.ID?
 
   var body: some View {
     NavigationStack {
-      Form {
+      ScrollViewReader { proxy in
+        Form {
         Section("Cover") {
           if let data = model.selectedCoverData, let image = UIImage(data: data) {
             HStack(spacing: 12) {
@@ -56,6 +60,7 @@ struct EditBookMetadataSheet: View {
           PhotosPicker(selection: $selectedPhotoItem, matching: .images) {
             Label("Choose Cover from Photos", systemImage: "photo")
           }
+          .id("metadata-top")
           .onChange(of: selectedPhotoItem) { _, newItem in
             guard let newItem else { return }
             Task {
@@ -114,6 +119,8 @@ struct EditBookMetadataSheet: View {
           LabeledContent("Source", value: "AudioSilo Metadata")
 
           Button {
+            selectedResultID = nil
+            flashingResultID = nil
             Task { await model.searchMetadata() }
           } label: {
             HStack {
@@ -129,25 +136,71 @@ struct EditBookMetadataSheet: View {
 
           ForEach(model.searchResults) { result in
             Button {
+              UINotificationFeedbackGenerator().notificationOccurred(.success)
+              withAnimation(.easeIn(duration: 0.12)) {
+                selectedResultID = result.id
+                flashingResultID = result.id
+              }
               model.apply(result)
-            } label: {
-              VStack(alignment: .leading, spacing: 2) {
-                Text(result.title ?? "Untitled")
-                  .font(.headline)
-                  .foregroundStyle(.primary)
-                if let author = result.author, !author.isEmpty {
-                  Text(author)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+              Toast(success: "Match applied — tap Save to keep").show()
+              let tappedID = result.id
+              Task {
+                try? await Task.sleep(for: .milliseconds(220))
+                if flashingResultID == tappedID {
+                  withAnimation(.easeOut(duration: 0.25)) {
+                    flashingResultID = nil
+                  }
                 }
-                if let year = result.publishedYear, !year.isEmpty {
-                  Text(year)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                withAnimation(.easeInOut(duration: 0.35)) {
+                  proxy.scrollTo("metadata-top", anchor: .top)
                 }
               }
+            } label: {
+              HStack(spacing: 12) {
+                if let cover = result.cover, let url = URL(string: cover), !cover.isEmpty {
+                  AsyncImage(url: url) { phase in
+                    if case .success(let image) = phase {
+                      image.resizable().scaledToFill()
+                    } else {
+                      Color.secondary.opacity(0.15)
+                    }
+                  }
+                  .frame(width: 36, height: 36)
+                  .clipShape(RoundedRectangle(cornerRadius: 6))
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                  Text(result.title ?? "Untitled")
+                    .font(.headline)
+                    .foregroundStyle(.primary)
+                  if let author = result.author, !author.isEmpty {
+                    Text(author)
+                      .font(.subheadline)
+                      .foregroundStyle(.secondary)
+                  }
+                  if let year = result.publishedYear, !year.isEmpty {
+                    Text(year)
+                      .font(.caption)
+                      .foregroundStyle(.secondary)
+                  }
+                }
+
+                Spacer()
+
+                if selectedResultID == result.id {
+                  LucideIcon(LucideIconData.circleCheck, size: 20, strokeWidth: 2)
+                    .foregroundStyle(Color.accentColor)
+                    .transition(.scale.combined(with: .opacity))
+                }
+              }
+              .contentShape(.rect)
             }
+            .buttonStyle(.plain)
+            .listRowBackground(
+              flashingResultID == result.id ? Color.accentColor.opacity(0.22) : nil
+            )
           }
+        }
         }
       }
       .navigationTitle("Edit Metadata")
