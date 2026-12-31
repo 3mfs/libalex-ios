@@ -1,7 +1,9 @@
+import LucidePlus
 import SwiftUI
 
 struct PlaybackProgressView: View {
   @Binding var model: Model
+  var isPlaying: Bool = false
   @ObservedObject private var preferences = UserPreferences.shared
 
   @State private var lastDragLocationX: CGFloat?
@@ -41,16 +43,26 @@ struct PlaybackProgressView: View {
       }
 
       GeometryReader { geometry in
-        ZStack(alignment: .leading) {
-          Rectangle()
-            .fill(.white.opacity(0.2))
+        Group {
+          if preferences.wavyProgressBar {
+            WavyProgressBar(
+              progress: model.progress,
+              isPlaying: isPlaying,
+              isDragging: model.isDragging
+            )
+          } else {
+            ZStack(alignment: .leading) {
+              Rectangle()
+                .fill(.white.opacity(0.2))
 
-          Rectangle()
-            .fill(.tint)
-            .frame(width: max(0, geometry.size.width * model.progress))
+              Rectangle()
+                .fill(.tint)
+                .frame(width: max(0, geometry.size.width * model.progress))
+            }
+            .frame(height: 6)
+            .clipShape(.capsule)
+          }
         }
-        .frame(height: 6)
-        .clipShape(.capsule)
         .frame(maxHeight: .infinity)
         .contentShape(.rect)
         .overlay {
@@ -73,6 +85,7 @@ struct PlaybackProgressView: View {
                 }
                 progress = model.progress + Double((value.location.x - lastDragLocationX) / width) * speed.rate
               } else {
+                model.onDragStarted()
                 model.isDragging = true
                 Haptics.selection()
                 progress = Double(value.location.x / width)
@@ -101,7 +114,7 @@ struct PlaybackProgressView: View {
             }
         )
       }
-      .frame(height: 16)
+      .frame(height: preferences.wavyProgressBar ? 20 : 16)
       .accessibilityElement()
       .accessibilityLabel("Position")
       .accessibilityValue("\(spokenTime(model.current)) of \(spokenTime(model.current + model.remaining))")
@@ -115,6 +128,9 @@ struct PlaybackProgressView: View {
         Group {
           if model.isDragging, let label = scrubbingSpeed.label {
             Text(label)
+          } else if let undo = model.undoSeek {
+            undoPill(displayTime: undo.displayTime)
+              .transition(.scale(scale: 0.9).combined(with: .opacity))
           } else if preferences.showFullBookDuration || preferences.showBookProgressBar
             || model.totalProgress == model.progress
           {
@@ -130,14 +146,47 @@ struct PlaybackProgressView: View {
         .foregroundColor(.white)
         .fontWeight(.medium)
         .frame(maxWidth: .infinity, alignment: .center)
-        .padding(.horizontal)
+        .padding(.horizontal, 8)
+        .animation(.easeInOut(duration: 0.2), value: model.undoSeek)
 
         Text(verbatim: "-\(formatCurrentTime(model.remaining))")
           .font(.caption)
           .foregroundColor(.white.opacity(0.7))
       }
+      .frame(minHeight: 26)
       .monospacedDigit()
     }
+  }
+
+  @ViewBuilder
+  private func undoPill(displayTime: TimeInterval) -> some View {
+    Button {
+      Haptics.selection()
+      model.onUndoSeekTapped()
+    } label: {
+      let pill = HStack(spacing: 5) {
+        LucideIcon(LucideIconData.undo2, size: 12, strokeWidth: 2.2)
+        Text("Undo")
+          .fontWeight(.semibold)
+        Text(formatCurrentTime(displayTime))
+          .foregroundStyle(.white.opacity(0.8))
+          .monospacedDigit()
+      }
+      .font(.caption)
+      .foregroundStyle(.white)
+      .padding(.horizontal, 10)
+      .padding(.vertical, 4)
+
+      if #available(iOS 26.0, *) {
+        pill.glassEffect(.regular.interactive(), in: .capsule)
+      } else {
+        pill
+          .background(.ultraThinMaterial, in: .capsule)
+          .overlay(Capsule().stroke(Color.white.opacity(0.18), lineWidth: 0.75))
+      }
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("Undo seek to \(spokenTime(displayTime))")
   }
 
   private func formatCurrentTime(_ duration: TimeInterval) -> String {
@@ -167,6 +216,138 @@ struct PlaybackProgressView: View {
 }
 
 extension PlaybackProgressView {
+  private struct WavyProgressBar: View {
+    let progress: Double
+    let isPlaying: Bool
+    let isDragging: Bool
+
+    private let strokeWidth: CGFloat = 3.5
+    private let activeAmplitude: CGFloat = 3.0
+    private let wavelength: CGFloat = 24
+    private let cyclesPerSecond: Double = 1.2
+    private let thumbWidth: CGFloat = 3.5
+    private let thumbGap: CGFloat = 6
+
+    private var angularVelocity: Double { cyclesPerSecond * .pi * 2 }
+    private var thumbHeight: CGFloat { isDragging ? 16 : 14 }
+    private var shouldWave: Bool { isPlaying && !isDragging }
+    private var shouldAnimatePhase: Bool { shouldWave && !reduceMotion }
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @State private var phaseBase: Double = 0
+    @State private var phaseAnchor: Date = Date()
+    @State private var waveAmplitude: CGFloat = 0
+
+    var body: some View {
+      TimelineView(.animation(minimumInterval: nil, paused: !shouldAnimatePhase)) { context in
+        let phase =
+          shouldAnimatePhase
+          ? phaseBase + context.date.timeIntervalSince(phaseAnchor) * angularVelocity
+          : phaseBase
+
+        GeometryReader { geo in
+          let clamped = min(max(progress, 0), 1)
+          let width = geo.size.width
+          let midY = geo.size.height / 2
+          let thumbX = min(max(width * clamped, thumbWidth / 2), max(thumbWidth / 2, width - thumbWidth / 2))
+          let filledEnd = max(0, thumbX - thumbGap)
+          let remainingStart = min(width, thumbX + thumbGap)
+
+          ZStack(alignment: .leading) {
+            if remainingStart < width {
+              Capsule()
+                .fill(.white.opacity(0.2))
+                .frame(width: width - remainingStart, height: strokeWidth)
+                .offset(x: remainingStart)
+            }
+
+            if filledEnd > 0 {
+              WavyTrackShape(
+                filledEnd: filledEnd,
+                phase: phase,
+                amplitude: waveAmplitude,
+                wavelength: wavelength
+              )
+              .stroke(
+                .tint,
+                style: StrokeStyle(lineWidth: strokeWidth, lineCap: .round, lineJoin: .round)
+              )
+            }
+
+            Capsule()
+              .fill(.tint)
+              .frame(width: thumbWidth, height: thumbHeight)
+              .animation(.easeInOut(duration: 0.15), value: isDragging)
+              .position(x: thumbX, y: midY)
+          }
+        }
+      }
+      .onAppear {
+        waveAmplitude = shouldWave ? activeAmplitude : 0
+        phaseAnchor = Date()
+      }
+      .onChange(of: shouldWave) { _, newValue in
+        withAnimation(.easeInOut(duration: 0.3)) {
+          waveAmplitude = newValue ? activeAmplitude : 0
+        }
+      }
+      .onChange(of: shouldAnimatePhase) { _, newValue in
+        if newValue {
+          phaseAnchor = Date()
+        } else {
+          phaseBase = (phaseBase + Date().timeIntervalSince(phaseAnchor) * angularVelocity)
+            .truncatingRemainder(dividingBy: .pi * 2)
+        }
+      }
+    }
+  }
+
+  private struct WavyTrackShape: Shape {
+    var filledEnd: CGFloat
+    var phase: Double
+    var amplitude: CGFloat
+    var wavelength: CGFloat
+
+    var animatableData: CGFloat {
+      get { amplitude }
+      set { amplitude = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+      var path = Path()
+      guard filledEnd > 0, rect.width > 0 else { return path }
+
+      let step: CGFloat = 1.5
+      let clampedEnd = min(filledEnd, rect.width)
+      var x: CGFloat = 0
+      var isFirst = true
+
+      while x <= clampedEnd {
+        let currentX = min(x, clampedEnd)
+        let t = min(max((clampedEnd - currentX) / 12, 0), 1)
+        let taper = t * t * (3 - 2 * t)
+        let angle = (Double(currentX) / Double(wavelength)) * .pi * 2 - phase
+        let y = rect.midY + CGFloat(sin(angle)) * amplitude * taper
+        let point = CGPoint(x: currentX, y: y)
+
+        if isFirst {
+          path.move(to: point)
+          isFirst = false
+        } else {
+          path.addLine(to: point)
+        }
+
+        if currentX == clampedEnd {
+          break
+        }
+        x = min(x + step, clampedEnd)
+      }
+
+      return path
+    }
+  }
+
   struct TimeBubble: View {
     let time: TimeInterval
     let progress: Double
@@ -290,6 +471,11 @@ extension PlaybackProgressView {
       var remaining: TimeInterval
     }
 
+    struct UndoSeek: Equatable {
+      let targetTime: TimeInterval
+      let displayTime: TimeInterval
+    }
+
     var progress: Double
     var current: TimeInterval
     var remaining: TimeInterval
@@ -300,6 +486,7 @@ extension PlaybackProgressView {
     var chapter: Chapter?
     var isDragging: Bool
     var title: String
+    var undoSeek: UndoSeek?
 
     init(
       progress: Double,
@@ -311,7 +498,8 @@ extension PlaybackProgressView {
       totalTimeRemaining: TimeInterval,
       chapter: Chapter? = nil,
       isDragging: Bool = false,
-      title: String
+      title: String,
+      undoSeek: UndoSeek? = nil
     ) {
       self.progress = progress
       self.current = current
@@ -323,9 +511,12 @@ extension PlaybackProgressView {
       self.chapter = chapter
       self.isDragging = isDragging
       self.title = title
+      self.undoSeek = undoSeek
     }
 
+    func onDragStarted() {}
     func onProgressChanged(_ progress: Double) {}
+    func onUndoSeekTapped() {}
   }
 }
 

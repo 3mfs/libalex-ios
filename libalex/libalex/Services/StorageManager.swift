@@ -127,6 +127,10 @@ final class StorageManager {
     }
   }
 
+  func updateImageCacheLimit(megabytes: Int) {
+    ImagePipeline.applyImageCacheLimit(megabytes: megabytes)
+  }
+
   func clearImageCache() async {
     ImagePipeline.shared.cache.removeAll()
 

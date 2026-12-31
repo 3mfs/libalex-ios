@@ -4,22 +4,33 @@ import Foundation
 extension UserPreferences {
   private static let syncableKeys: [String] = [
     "homeSections",
+    "playerControls",
+    "hidePlayerControlLabels",
     "autoDownloadBooks",
+    "autoDownloadDelay",
+    "maxDownloadStorage",
+    "maxImageCacheMB",
+    "removeAfterUnused",
     "keepOfflineMode",
     "keepOfflineCount",
     "removeDownloadOnCompletion",
     "skipForwardInterval",
     "skipBackwardInterval",
     "smartRewindInterval",
+    "smartRewindMaxInterval",
     "smartRewindAfterPauseThreshold",
+    "smartRewindChapterBarrier",
+    "smartRewindOnSessionStart",
     "smartRewindOnInterruptionInterval",
     "shakeSensitivity",
     "customTimerMinutes",
     "timerFadeOut",
     "timerPauseBehavior",
+    "timerEndNotification",
     "alarmFadeOut",
     "lockScreenNextPreviousUsesChapters",
     "lockScreenAllowPlaybackPositionChange",
+    "lockScreenImmersiveCover",
     "lockScreenShowRemainingInTitle",
     "timeRemainingAdjustsWithSpeed",
     "chapterProgressionAdjustsWithSpeed",
@@ -27,6 +38,7 @@ extension UserPreferences {
     "showBookProgressBar",
     "hideChapterSkipButtons",
     "coverColorProgressBar",
+    "wavyProgressBar",
     "playerBackgroundStyle",
     "showSystemVolumeSlider",
     "keepScreenAwakeInPlayer",
@@ -38,6 +50,12 @@ extension UserPreferences {
     "libraryDisplayMode",
     "collapseSeriesInLibrary",
     "showBookSubtitle",
+    "cardMinimalMode",
+    "cardCoverDynamicRatio",
+    "cardCoverCornerRadius",
+    "cardCoverBorderWidth",
+    "dimCoverWhenCompleted",
+    "showContinueTimeRemaining",
     "groupSeriesInOffline",
     "offlineSortOrder",
     "offlineSortAscending",
@@ -58,7 +76,18 @@ extension UserPreferences {
     "colorScheme",
     "appTheme",
     "continueSectionSize",
+    "continueListeningStyle",
     "showUsernameGreeting",
+    "autoPlayNextInQueue",
+    "continueNextInSeries",
+    "continueNextDownloadedBook",
+    "continueNextPodcastEpisode",
+    "keepCurrentBookOnWatch",
+    "authorsSortBy",
+    "authorsSortAscending",
+    "assistedPlayer",
+    "hapticsEnabled",
+    "dailyGoalMinutes",
     "ebookReader.fontSize",
     "ebookReader.fontWeight",
     "ebookReader.textNormalization",
@@ -101,6 +130,16 @@ extension UserPreferences {
     "levelingStrength",
   ]
 
+  var hasCloudPreferences: Bool {
+    guard let cloud else { return false }
+    return Self.syncableKeys.contains { key in
+      if key == "iCloudSyncEnabled" {
+        return cloud.bool(forKey: key)
+      }
+      return cloud.object(forKey: key) != nil
+    }
+  }
+
   func setupCloudSync() {
     guard cloud != nil else { return }
 
@@ -120,15 +159,13 @@ extension UserPreferences {
       self?.syncToCloud()
     }
 
+    cloud?.synchronize()
     if iCloudSyncEnabled {
-      cloud?.synchronize()
       syncFromCloud()
     }
   }
 
   private func handleCloudChange(_ notification: Notification) {
-    guard iCloudSyncEnabled else { return }
-
     guard let userInfo = notification.userInfo,
       let changeReason = userInfo[NSUbiquitousKeyValueStoreChangeReasonKey] as? Int
     else { return }
@@ -136,7 +173,11 @@ extension UserPreferences {
     if changeReason == NSUbiquitousKeyValueStoreServerChange
       || changeReason == NSUbiquitousKeyValueStoreInitialSyncChange
     {
-      syncFromCloud()
+      if iCloudSyncEnabled {
+        syncFromCloud()
+      } else {
+        objectWillChange.send()
+      }
     }
   }
 
@@ -146,11 +187,12 @@ extension UserPreferences {
     isApplyingCloudChanges = true
     defer { isApplyingCloudChanges = false }
 
-    for key in Self.syncableKeys {
+    for key in Self.syncableKeys where key != "iCloudSyncEnabled" {
       guard let cloudValue = cloud?.object(forKey: key) else { continue }
       UserDefaults.standard.set(cloudValue, forKey: key)
     }
 
+    StorageManager.shared.updateImageCacheLimit(megabytes: maxImageCacheMB)
     objectWillChange.send()
   }
 
@@ -160,12 +202,34 @@ extension UserPreferences {
     for key in Self.syncableKeys {
       if let value = UserDefaults.standard.object(forKey: key) {
         cloud?.set(value, forKey: key)
-      } else {
-        cloud?.removeObject(forKey: key)
       }
     }
 
     cloud?.synchronize()
+  }
+
+  func enableCloudSync(preferCloud: Bool) {
+    cloud?.synchronize()
+    isApplyingCloudChanges = true
+    if preferCloud && hasCloudPreferences {
+      for key in Self.syncableKeys where key != "iCloudSyncEnabled" {
+        if let cloudValue = cloud?.object(forKey: key) {
+          UserDefaults.standard.set(cloudValue, forKey: key)
+        }
+      }
+      StorageManager.shared.updateImageCacheLimit(megabytes: maxImageCacheMB)
+    }
+    iCloudSyncEnabled = true
+    isApplyingCloudChanges = false
+    syncToCloud()
+    objectWillChange.send()
+  }
+
+  func disableCloudSync() {
+    isApplyingCloudChanges = true
+    iCloudSyncEnabled = false
+    isApplyingCloudChanges = false
+    objectWillChange.send()
   }
 
   func purgeCloud() {

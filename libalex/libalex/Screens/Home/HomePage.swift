@@ -37,6 +37,7 @@ struct HomePage: View {
   @State private var showingServerList = false
   @State private var showingServerDetails = false
   @State private var showingOnboarding = false
+  @State private var showingFirstLaunchSetup = false
   @State private var didEvaluateStartupPresentation = false
 
   var body: some View {
@@ -145,6 +146,10 @@ struct HomePage: View {
       OnboardingView(model: OnboardingViewModel())
         .displayScaled()
     }
+    .sheet(isPresented: $showingFirstLaunchSetup) {
+      FirstLaunchSetupSheet()
+        .displaySheetScaled()
+    }
     .sheet(isPresented: $showingServerDetails) {
       NavigationStack {
         ServerView(model: ServerViewModel(server: authentication.server))
@@ -176,7 +181,18 @@ struct HomePage: View {
           showingServerList = true
         }
       }
+      scheduleFirstLaunchSetupIfNeeded()
       model.onAppear()
+    }
+    .onChange(of: showingOnboarding) { _, isShowing in
+      if !isShowing {
+        scheduleFirstLaunchSetupIfNeeded()
+      }
+    }
+    .onChange(of: showingServerList) { _, isShowing in
+      if !isShowing {
+        scheduleFirstLaunchSetupIfNeeded()
+      }
     }
     .onChange(of: libraries.current) { _, new in
       showingServerList = false
@@ -192,6 +208,30 @@ struct HomePage: View {
     }
     .refreshable {
       await model.refresh()
+    }
+  }
+
+  private func scheduleFirstLaunchSetupIfNeeded() {
+    guard !preferences.hasCompletedInitialSetup,
+      !showingOnboarding,
+      !showingServerList,
+      !showingServerDetails,
+      !showingSettings,
+      !showingFirstLaunchSetup,
+      !deepLinkManager.isImportingConnection
+    else { return }
+
+    Task { @MainActor in
+      try? await Task.sleep(for: .milliseconds(400))
+      guard !preferences.hasCompletedInitialSetup,
+        !showingOnboarding,
+        !showingServerList,
+        !showingServerDetails,
+        !showingSettings,
+        !showingFirstLaunchSetup,
+        !deepLinkManager.isImportingConnection
+      else { return }
+      showingFirstLaunchSetup = true
     }
   }
 

@@ -41,17 +41,15 @@ public struct Book: Codable, Sendable {
   public func coverURL(raw: Bool = false) -> URL? {
     guard let serverURL = Audiobookshelf.shared.serverURL else { return nil }
     if let silo = AudioSiloID.decode(id) {
-      var url = serverURL.appendingPathComponent("api/v1/libraries/\(silo.libraryID)/cover")
-      var items = [
-        URLQueryItem(name: "path", value: silo.relPath),
-        URLQueryItem(name: "size", value: "640"),
-      ]
+      let baseURL = serverURL.appendingPathComponent("api/v1/libraries/\(silo.libraryID)/cover")
+      var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)
+      var items = [URLQueryItem(name: "path", value: silo.relPath)]
       let ts = Int(updatedAt.timeIntervalSince1970 * 1000)
       if ts > 0 {
         items.append(URLQueryItem(name: "ts", value: String(ts)))
       }
-      url.append(queryItems: items)
-      return url
+      components?.queryItems = items
+      return (components?.url ?? baseURL).audioSiloCoverURL(raw: raw)
     }
 
     var url = serverURL.appendingPathComponent("api/items/\(id)/cover")
@@ -299,19 +297,17 @@ extension Book {
       guard let serverURL = Audiobookshelf.shared.serverURL else { return [] }
       return libraryItemIds.prefix(limit).map { itemID in
         if let silo = AudioSiloID.decode(itemID) {
-          var url = serverURL.appendingPathComponent("api/v1/libraries/\(silo.libraryID)/cover")
-          var items = [
-            URLQueryItem(name: "path", value: silo.relPath),
-            URLQueryItem(name: "size", value: "640"),
-          ]
+          let baseURL = serverURL.appendingPathComponent("api/v1/libraries/\(silo.libraryID)/cover")
+          var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)
+          var items = [URLQueryItem(name: "path", value: silo.relPath)]
           if let cached = Audiobookshelf.shared.books.cachedBook(id: itemID) {
             let ts = Int(cached.updatedAt.timeIntervalSince1970 * 1000)
             if ts > 0 {
               items.append(URLQueryItem(name: "ts", value: String(ts)))
             }
           }
-          url.append(queryItems: items)
-          return url
+          components?.queryItems = items
+          return (components?.url ?? baseURL).audioSiloCoverURL(raw: false)
         }
         return serverURL.appendingPathComponent("api/items/\(itemID)/cover")
       }

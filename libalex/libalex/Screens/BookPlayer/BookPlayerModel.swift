@@ -215,6 +215,7 @@ final class BookPlayerModel: BookPlayer.Model {
   }
 
   override func onPlayTapped() {
+    interruption = nil
     if timer.extendIfNeeded() { return }
 
     guard player != nil, !isLoading else {
@@ -1322,10 +1323,22 @@ extension BookPlayerModel {
 
     switch type {
     case .began:
-      AppLogger.player.info("Audio interruption began")
       let reasonValue = userInfo[AVAudioSessionInterruptionReasonKey] as? UInt
       let reason = reasonValue.flatMap(AVAudioSession.InterruptionReason.init(rawValue:))
-      interruption = isPlaying ? (Date(), reason == .routeDisconnected) : nil
+      let wantsPlayback = player?.wantsPlayback == true
+      let wasActive = isPlaying || wantsPlayback
+      AppLogger.player.info(
+        "Audio interruption began (isPlaying=\(isPlaying), wantsPlayback=\(wantsPlayback), reason=\(reason?.rawValue ?? 0))"
+      )
+      if wasActive {
+        if let existing = interruption {
+          interruption = (existing.beganAt, existing.wasRouteDisconnect || reason == .routeDisconnected)
+        } else {
+          interruption = (Date(), reason == .routeDisconnected)
+        }
+      } else {
+        interruption = nil
+      }
 
     case .ended:
       guard !isCasting else {
@@ -1340,19 +1353,26 @@ extension BookPlayerModel {
 
       let optionsValue = userInfo[AVAudioSessionInterruptionOptionKey] as? UInt ?? 0
       let shouldResume = AVAudioSession.InterruptionOptions(rawValue: optionsValue).contains(.shouldResume)
+      let otherAudioPlaying = audioSession.secondaryAudioShouldBeSilencedHint
+      AppLogger.player.info(
+        "Audio interruption ended (hadInterruption=\(interruption != nil), shouldResume=\(shouldResume), otherAudioPlaying=\(otherAudioPlaying))"
+      )
 
-      if let interruption, !interruption.wasRouteDisconnect,
-        shouldResume
-          || (Date().timeIntervalSince(interruption.beganAt) < 60 * 5
-            && !audioSession.secondaryAudioShouldBeSilencedHint)
-      {
+      if let interruption, !interruption.wasRouteDisconnect, shouldResume {
         AppLogger.player.info("Audio interruption ended - resuming playback")
         self.interruption = nil
         applySmartRewind(reason: .onInterruption)
         player?.resume()
       } else {
         AppLogger.player.info("Audio interruption ended - not resuming")
-        interruption = nil
+        if !shouldResume && otherAudioPlaying {
+          // Keep pending interruption while another audio source (e.g. multi-part Siri announcement) is still active
+        } else {
+          interruption = nil
+          if !isPlaying {
+            player?.pause()
+          }
+        }
       }
 
     @unknown default:
@@ -1374,9 +1394,13 @@ extension BookPlayerModel {
       AppLogger.player.info("Audio route changed (old device unavailable) - pausing")
       onPauseTapped()
 
-    case .newDeviceAvailable, .override:
-      guard isPlaying, interruption == nil, sessionManager.current != nil else { return }
-      AppLogger.player.info("Audio route changed (\(reason.rawValue)) - re-activating session")
+    case .newDeviceAvailable:
+      guard isPlaying,
+        interruption == nil,
+        !audioSession.secondaryAudioShouldBeSilencedHint,
+        sessionManager.current != nil
+      else { return }
+      AppLogger.player.info("Audio route changed (newDeviceAvailable) - re-activating session")
       player?.resume()
 
     default:

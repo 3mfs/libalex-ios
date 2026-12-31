@@ -1,3 +1,4 @@
+import API
 import Nuke
 import SwiftUI
 import UIKit
@@ -50,6 +51,15 @@ private struct ZoomableImageView: UIViewRepresentable {
     )
     doubleTap.numberOfTapsRequired = 2
     scrollView.addGestureRecognizer(doubleTap)
+
+    let cachedImage =
+      ImagePipeline.shared.cache.cachedImage(for: ImageRequest(url: coverURL))?.image
+      ?? coverURL.audioSiloThumbnailFallbackURL.flatMap {
+        ImagePipeline.shared.cache.cachedImage(for: ImageRequest(url: $0))?.image
+      }
+    if let cachedImage {
+      imageView.image = cachedImage
+    }
 
     let request = ImageRequest(url: coverURL)
     Task {

@@ -10,6 +10,9 @@ final class PlaybackProgressViewModel: PlaybackProgressView.Model {
   private let preferences = UserPreferences.shared
   private var cancellables = Set<AnyCancellable>()
   private var lastBackgroundUpdate = Date.distantPast
+  private var preDragBookTime: TimeInterval?
+  private var preDragDisplayTime: TimeInterval?
+  private var undoDismissTask: Task<Void, Never>?
 
   private let mediaProgress: MediaProgress
 
@@ -148,20 +151,53 @@ final class PlaybackProgressViewModel: PlaybackProgressView.Model {
     return (elapsed, remaining)
   }
 
+  override func onDragStarted() {
+    preDragBookTime = mediaProgress.currentTime
+    preDragDisplayTime = current
+  }
+
   override func onProgressChanged(_ progress: Double) {
     guard let player else { return }
 
+    let previousBookTime = preDragBookTime ?? mediaProgress.currentTime
+    let previousDisplayTime = preDragDisplayTime ?? current
+    preDragBookTime = nil
+    preDragDisplayTime = nil
+
+    let newTime: TimeInterval
     if !preferences.showFullBookDuration, let chapter = chapters?.current {
       let duration = chapter.end - chapter.start
-      let currentTime = min(max(chapter.start + (duration * progress), chapter.start + 0.1), chapter.end - 0.1)
-      player.seek(to: currentTime)
-      PlaybackHistory.record(itemID: itemID, action: .seek, position: currentTime)
+      newTime = min(max(chapter.start + (duration * progress), chapter.start + 0.1), chapter.end - 0.1)
     } else {
-      let currentTime = total * progress
-      player.seek(to: currentTime)
-      PlaybackHistory.record(itemID: itemID, action: .seek, position: currentTime)
+      newTime = total * progress
     }
 
+    player.seek(to: newTime)
+    PlaybackHistory.record(itemID: itemID, action: .seek, position: newTime)
+
+    if abs(newTime - previousBookTime) >= 3 {
+      undoSeek = UndoSeek(targetTime: previousBookTime, displayTime: previousDisplayTime)
+      undoDismissTask?.cancel()
+      undoDismissTask = Task { @MainActor [weak self] in
+        try? await Task.sleep(for: .seconds(8))
+        guard !Task.isCancelled else { return }
+        self?.undoSeek = nil
+        self?.undoDismissTask = nil
+      }
+    }
+
+    mediaProgress.lastPlayedAt = Date()
+    updateProgress()
+  }
+
+  override func onUndoSeekTapped() {
+    guard let undo = undoSeek, let player else { return }
+    undoDismissTask?.cancel()
+    undoDismissTask = nil
+    undoSeek = nil
+
+    player.seek(to: undo.targetTime)
+    PlaybackHistory.record(itemID: itemID, action: .seek, position: undo.targetTime)
     mediaProgress.lastPlayedAt = Date()
     updateProgress()
   }

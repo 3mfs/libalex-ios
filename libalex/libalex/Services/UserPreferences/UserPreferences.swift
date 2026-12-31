@@ -28,6 +28,9 @@ final class UserPreferences: ObservableObject {
   @AppStorage("maxDownloadStorage")
   var maxDownloadStorageGB: Int = 0
 
+  @AppStorage("maxImageCacheMB")
+  var maxImageCacheMB: Int = 500
+
   @AppStorage("removeAfterUnused")
   var removeAfterUnused: RemoveAfterUnused = .never
 
@@ -108,6 +111,9 @@ final class UserPreferences: ObservableObject {
 
   @AppStorage("coverColorProgressBar")
   var coverColorProgressBar: Bool = true
+
+  @AppStorage("wavyProgressBar")
+  var wavyProgressBar: Bool = false
 
   @AppStorage("playerBackgroundStyle")
   var playerBackgroundStyle: PlayerBackgroundStyle = .gradient
@@ -195,6 +201,9 @@ final class UserPreferences: ObservableObject {
 
   @AppStorage("iCloudSyncEnabled")
   var iCloudSyncEnabled: Bool = false
+
+  @AppStorage("hasCompletedInitialSetup")
+  var hasCompletedInitialSetup: Bool = false
 
   @AppStorage("accentColor")
   var accentColor: Color?

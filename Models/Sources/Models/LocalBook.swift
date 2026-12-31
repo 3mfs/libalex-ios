@@ -86,6 +86,9 @@ public final class LocalBook {
     #if os(watchOS)
     url.append(queryItems: [URLQueryItem(name: "format", value: "jpeg")])
     #else
+    if url.path.contains("/api/v1/libraries/") && url.path.hasSuffix("/cover") {
+      return url.audioSiloCoverURL(raw: raw)
+    }
     if raw && !url.path.hasPrefix("/api/v1/") {
       url.append(queryItems: [URLQueryItem(name: "raw", value: "1")])
     }

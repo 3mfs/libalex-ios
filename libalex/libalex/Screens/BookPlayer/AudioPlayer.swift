@@ -40,7 +40,7 @@ final class AudioPlayer {
   private var timeObserver: Any?
   private var cancellables = Set<AnyCancellable>()
   private var itemObservers = Set<AnyCancellable>()
-  private var wantsPlayback = false
+  private(set) var wantsPlayback = false
   private var decodeRetryCount = 0
   private var decodeRetryTime: TimeInterval?
   private var pendingSeekTarget: TimeInterval?
@@ -174,6 +174,12 @@ final class AudioPlayer {
         return
       }
 
+      guard activated else {
+        AppLogger.player.warning("Audio session activation failed; keeping playback paused")
+        events.send(.stateChanged(isPlaying ? .playing : .paused))
+        return
+      }
+
       if isPlaying {
         events.send(.stateChanged(.playing))
       } else if player.currentItem == nil || player.currentItem?.status == .failed {
@@ -185,10 +191,6 @@ final class AudioPlayer {
           seek(to: mediaProgress.currentTime)
         }
         player.play()
-
-        if !activated {
-          events.send(.stateChanged(isPlaying ? .playing : .paused))
-        }
       }
     }
   }

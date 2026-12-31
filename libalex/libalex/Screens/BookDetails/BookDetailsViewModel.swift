@@ -160,10 +160,13 @@ final class BookDetailsViewModel: BookDetailsView.Model {
   }
 
   override var shareCoverImage: Image? {
-    guard let container = ImagePipeline.shared.cache.cachedImage(for: ImageRequest(url: coverURL)) else {
-      return nil
+    let candidates = [coverURL, coverURL?.audioSiloThumbnailFallbackURL].compactMap { $0 }
+    for candidate in candidates {
+      if let container = ImagePipeline.shared.cache.cachedImage(for: ImageRequest(url: candidate)) {
+        return Image(uiImage: container.image)
+      }
     }
-    return Image(uiImage: container.image)
+    return nil
   }
 
   private func loadBookFromAPI() async {

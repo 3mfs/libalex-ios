@@ -7,15 +7,27 @@ struct StoragePreferencesView: View {
   @ObservedObject private var preferences = UserPreferences.shared
 
   private let storageOptions: [Int] = [1, 2, 5, 10, 20, 50, 100, 200, 500, 0]
+  private let imageCacheOptions: [Int] = [250, 500, 1024, 2048, 5120, 0]
   private let removeAfterOptions: [RemoveAfterUnused] = [
     .oneDay, .fiveDays, .sevenDays, .fourteenDays, .thirtyDays, .ninetyDays, .oneHundredEightyDays, .never,
   ]
 
   @State private var maxStorageGB: Int = UserPreferences.shared.maxDownloadStorageGB
+  @State private var maxImageCacheMB: Int = UserPreferences.shared.maxImageCacheMB
   @State private var removeAfter: RemoveAfterUnused = UserPreferences.shared.removeAfterUnused
 
   private var maxStorageLabel: String {
     maxStorageGB == 0 ? String(localized: "Unlimited") : "\(maxStorageGB) GB"
+  }
+
+  private var imageCacheLimitLabel: String {
+    if maxImageCacheMB == 0 {
+      return String(localized: "Unlimited")
+    }
+    if maxImageCacheMB >= 1024 && maxImageCacheMB % 1024 == 0 {
+      return "\(maxImageCacheMB / 1024) GB"
+    }
+    return "\(maxImageCacheMB) MB"
   }
 
   private func modePicker(
@@ -186,6 +198,33 @@ struct StoragePreferencesView: View {
         VStack(alignment: .leading, spacing: 12) {
           HStack {
             VStack(alignment: .leading, spacing: 2) {
+              Text("Image Cache Limit")
+                .font(.subheadline)
+                .fontWeight(.medium)
+              Text("Cap disk space used for cached book covers")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Text(imageCacheLimitLabel)
+              .font(.subheadline)
+              .fontWeight(.semibold)
+              .foregroundStyle(Color.accentColor)
+          }
+          TickSlider(
+            value: Binding(
+              get: { Double(maxImageCacheMB) },
+              set: { maxImageCacheMB = Int($0) }
+            ),
+            ticks: imageCacheOptions.map(Double.init)
+          )
+          .accessibilityValue(imageCacheLimitLabel)
+        }
+        .listRowBackground(theme.colors.background.card)
+
+        VStack(alignment: .leading, spacing: 12) {
+          HStack {
+            VStack(alignment: .leading, spacing: 2) {
               Text("Remove After Unused For")
                 .font(.subheadline)
                 .fontWeight(.medium)
@@ -281,8 +320,14 @@ struct StoragePreferencesView: View {
     .navigationTitle("Storage")
     .navigationBarTitleDisplayMode(.inline)
     .onAppear(perform: model.onAppear)
+    .onChange(of: maxImageCacheMB) { _, newValue in
+      preferences.maxImageCacheMB = newValue
+      StorageManager.shared.updateImageCacheLimit(megabytes: newValue)
+    }
     .onDisappear {
       preferences.maxDownloadStorageGB = maxStorageGB
+      preferences.maxImageCacheMB = maxImageCacheMB
+      StorageManager.shared.updateImageCacheLimit(megabytes: maxImageCacheMB)
       preferences.removeAfterUnused = removeAfter
       model.onKeepOfflineChanged()
     }

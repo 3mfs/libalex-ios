@@ -54,6 +54,16 @@ struct PlaybackDisplayPreferencesView: View {
           )
         }
         .listRowBackground(theme.colors.background.card)
+
+        Toggle(isOn: $preferences.wavyProgressBar) {
+          PreferenceRow(
+            systemImage: "water.waves",
+            tint: .teal,
+            title: "Wavy Progress Bar",
+            subtitle: "Animate a wavy scrubber while playing"
+          )
+        }
+        .listRowBackground(theme.colors.background.card)
       } header: {
         Text("Time & Progress")
       }

@@ -9,7 +9,7 @@ struct BookPlayerPlaybackSection: View {
 
   var body: some View {
     VStack(spacing: 32) {
-      PlaybackProgressView(model: $model.playbackProgress)
+      PlaybackProgressView(model: $model.playbackProgress, isPlaying: model.isPlaying)
         .tint(progressTint)
       BookPlayerControls(model: model)
       if preferences.showSystemVolumeSlider {

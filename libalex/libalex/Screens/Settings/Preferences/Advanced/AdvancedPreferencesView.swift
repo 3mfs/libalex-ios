@@ -5,10 +5,31 @@ struct AdvancedPreferencesView: View {
   @Environment(\.appTheme) var theme
   @ObservedObject var preferences = UserPreferences.shared
 
+  @State private var showRestoreOrOverwriteAlert = false
+  @State private var showPurgeCloudConfirmation = false
+
+  private var cloudSyncBinding: Binding<Bool> {
+    Binding(
+      get: { preferences.iCloudSyncEnabled },
+      set: { enabled in
+        if enabled {
+          preferences.cloud?.synchronize()
+          if preferences.hasCloudPreferences {
+            showRestoreOrOverwriteAlert = true
+          } else {
+            preferences.enableCloudSync(preferCloud: false)
+          }
+        } else {
+          preferences.disableCloudSync()
+        }
+      }
+    )
+  }
+
   var body: some View {
     Form {
       Section {
-        Toggle(isOn: $preferences.iCloudSyncEnabled) {
+        Toggle(isOn: cloudSyncBinding) {
           PreferenceRow(
             systemImage: "icloud.fill",
             tint: .blue,
@@ -16,12 +37,19 @@ struct AdvancedPreferencesView: View {
           )
         }
         .listRowBackground(theme.colors.background.card)
-        .onChange(of: preferences.iCloudSyncEnabled) { _, enabled in
-          if enabled {
-            preferences.syncToCloud()
-          } else {
-            preferences.purgeCloud()
+
+        if preferences.hasCloudPreferences || preferences.iCloudSyncEnabled {
+          Button(role: .destructive) {
+            showPurgeCloudConfirmation = true
+          } label: {
+            Text("Clear iCloud Preferences")
+              .font(.subheadline)
+              .fontWeight(.semibold)
+              .frame(maxWidth: .infinity, alignment: .leading)
           }
+          .buttonStyle(.plain)
+          .foregroundStyle(.red)
+          .listRowBackground(theme.colors.background.card)
         }
       } header: {
         Text("iCloud")
@@ -51,6 +79,29 @@ struct AdvancedPreferencesView: View {
     .scrollContentBackground(.hidden)
     .background(theme.colors.background.page.ignoresSafeArea())
     .navigationTitle("Advanced")
+    .alert("iCloud Preferences Found", isPresented: $showRestoreOrOverwriteAlert) {
+      Button("Restore from iCloud") {
+        preferences.enableCloudSync(preferCloud: true)
+        Toast(success: "Settings restored from iCloud").show()
+      }
+      Button("Keep Local Settings") {
+        preferences.enableCloudSync(preferCloud: false)
+        Toast(success: "iCloud sync enabled").show()
+      }
+      Button("Cancel", role: .cancel) {}
+    } message: {
+      Text("Would you like to restore your saved preferences from iCloud or overwrite them with your current settings?")
+    }
+    .alert("Clear iCloud Preferences?", isPresented: $showPurgeCloudConfirmation) {
+      Button("Cancel", role: .cancel) {}
+      Button("Clear", role: .destructive) {
+        preferences.purgeCloud()
+        preferences.disableCloudSync()
+        Toast(success: "iCloud preferences cleared").show()
+      }
+    } message: {
+      Text("This removes your backed-up preferences from iCloud and turns off iCloud Sync on this device.")
+    }
   }
 }
 

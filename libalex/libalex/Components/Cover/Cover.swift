@@ -1,4 +1,6 @@
+import API
 import Combine
+import Nuke
 import NukeUI
 import SwiftUI
 
@@ -28,19 +30,23 @@ struct Cover: View {
   var body: some View {
     LazyImage(url: model.url) { state in
       if let image = state.image {
-        image
-          .resizable()
-          .aspectRatio(contentMode: .fit)
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .background {
-            if effectiveStyle == .standard {
-              image
-                .resizable()
-                .aspectRatio(contentMode: .fill)
-                .blur(radius: 5)
-                .opacity(0.3)
+        renderedImage(image)
+      } else if let url = model.url,
+        let cachedFull = ImagePipeline.shared.cache.cachedImage(for: ImageRequest(url: url))
+      {
+        renderedImage(Image(uiImage: cachedFull.image))
+      } else if let fallbackURL = model.url?.audioSiloThumbnailFallbackURL {
+        if let cachedThumb = ImagePipeline.shared.cache.cachedImage(for: ImageRequest(url: fallbackURL)) {
+          renderedImage(Image(uiImage: cachedThumb.image))
+        } else {
+          LazyImage(request: ImageRequest(url: fallbackURL, options: [.returnCacheDataDontLoad])) { fallbackState in
+            if let fallbackImage = fallbackState.image {
+              renderedImage(fallbackImage)
+            } else {
+              placeholder
             }
           }
+        }
       } else {
         placeholder
       }
@@ -58,6 +64,23 @@ struct Cover: View {
         .strokeBorder(Color.gray.opacity(0.6), lineWidth: preferences.cardCoverBorderWidth.value)
     }
     .id(model.url)
+  }
+
+  @ViewBuilder
+  private func renderedImage(_ image: Image) -> some View {
+    image
+      .resizable()
+      .aspectRatio(contentMode: .fit)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+      .background {
+        if effectiveStyle == .standard {
+          image
+            .resizable()
+            .aspectRatio(contentMode: .fill)
+            .blur(radius: 5)
+            .opacity(0.3)
+        }
+      }
   }
 
   @ViewBuilder

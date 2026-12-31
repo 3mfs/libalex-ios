@@ -1,3 +1,4 @@
+import API
 import Nuke
 import Observation
 import SwiftUI
@@ -245,11 +246,19 @@ struct BookArtPalette: Equatable, Sendable {
       return cached
     }
     guard let coverURL else { return nil }
-    let image =
-      ImagePipeline.shared.cache.cachedImage(for: ImageRequest(url: coverURL))?.image
-      ?? ImagePipeline.shared.cache.cachedImage(
-        for: ImageRequest(url: coverURL, processors: [.resize(width: 60)])
-      )?.image
+    let candidates = [coverURL, coverURL.audioSiloThumbnailFallbackURL].compactMap { $0 }
+    var image: UIImage?
+    for candidate in candidates {
+      if let hit =
+        ImagePipeline.shared.cache.cachedImage(for: ImageRequest(url: candidate))?.image
+        ?? ImagePipeline.shared.cache.cachedImage(
+          for: ImageRequest(url: candidate, processors: [.resize(width: 60)])
+        )?.image
+      {
+        image = hit
+        break
+      }
+    }
     guard let image, let extracted = image.coverPalette else { return nil }
     let palette = BookArtPalette(extracted)
     cache[bookID] = palette
